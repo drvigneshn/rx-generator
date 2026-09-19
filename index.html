@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rx — Prescription Generator (Blank)</title>
+<style>
+  :root{
+    --blue:#3c3489; --blue-d:#2a2566; --bg:#f7f3ea; --card:#fffdf8;
+    --line:#e5ddcb; --ink:#33302a; --muted:#6b5f3a; --green:#854f0b; --red:#a3311f;
+    --accent-soft:#efe7d3; --accent-tx:#3c3489; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,"Times New Roman","Noto Serif",serif;
+       background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:15px}
+  .wrap{max-width:1220px;margin:0 auto;padding:14px}
+
+  /* top bar */
+  .topbar{position:sticky;top:0;z-index:20;background:var(--blue);color:#fff;
+          display:flex;align-items:center;gap:10px;padding:12px 14px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .topbar h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.3px}
+  .topbar .rx{background:#fff;color:var(--blue);border-radius:8px;width:32px;height:32px;
+              display:grid;place-items:center;font-weight:800;font-size:17px}
+  .topbar .spacer{flex:1}
+  .topbar select{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);
+                 border-radius:8px;padding:6px 8px;max-width:170px}
+  .topbar select option{color:#000}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        padding:16px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .card h2{margin:0 0 12px;font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px;font-weight:600}
+  .field input,.field select,.field textarea{width:100%;padding:10px 11px;border:1px solid var(--line);
+        border-radius:10px;background:#faf6ec;outline:none}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--blue);background:#fff}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1fr 1fr 1fr}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:620px){.g3,.g4{grid-template-columns:1fr 1fr}}
+
+  .btn{border:none;border-radius:10px;padding:11px 16px;font-weight:700;font-size:15px}
+  .btn-primary{background:var(--blue);color:#fff}
+  .btn-primary:active{background:var(--blue-d)}
+  .btn-ghost{background:#efe7d3;color:var(--blue)}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-sm{padding:7px 11px;font-size:13px;border-radius:8px}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+  /* autocomplete */
+  .ac{position:relative}
+  .ac-list{position:absolute;left:0;right:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line);
+           border-radius:10px;margin-top:4px;max-height:230px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+  .ac-item{padding:0;border-bottom:1px solid #f0f3f7;cursor:pointer;display:flex;align-items:stretch}
+  .ac-item:last-child{border-bottom:none}
+  .ac-item:hover,.ac-item.active{background:#efe7d3}
+  .ac-item .ac-pick{flex:1;padding:10px 12px}
+  .ac-item b{color:var(--blue)}
+  .ac-item small{color:var(--muted);display:block;font-size:12px}
+  .ac-x{border:none;background:none;color:var(--red);font-size:14px;font-weight:700;padding:0 12px;cursor:pointer}
+  .ac-x:hover{background:#fdecec}
+
+  /* rx list */
+  .rx-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .rx-item:last-child{border-bottom:none}
+  .rx-num{background:var(--blue);color:#fff;min-width:24px;height:24px;border-radius:6px;
+          display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:2px}
+  .rx-body{flex:1}
+  .rx-body .nm{font-weight:700}
+  .rx-body .sub{color:var(--muted);font-size:13px}
+  .rx-del{background:#fdecec;color:var(--red);border:none;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700}
+  .rx-reorder{display:flex;flex-direction:column;gap:2px;margin-right:4px}
+  .rx-move{background:#efe7d3;color:var(--blue);border:none;border-radius:5px;width:24px;height:19px;font-size:10px;line-height:1;padding:0}
+  .rx-move:disabled{opacity:.3}
+  .empty{color:var(--muted);font-style:italic;padding:8px 0}
+
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .tag{display:inline-block;background:#efe7d3;color:var(--blue);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:600;margin:2px 4px 2px 0}
+  .calc{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;background:#f3ecd9}
+  .calc-out{margin-top:10px;padding:8px 10px;background:#efe7d3;border-radius:8px;color:#5b3d0a;font-weight:700}
+  /* eScript-style details table */
+  .detail-title{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:14px 0 6px}
+  table.detail{width:100%;border-collapse:collapse}
+  table.detail td{padding:5px 4px;vertical-align:middle;border-bottom:1px solid var(--line)}
+  table.detail td.dl{width:96px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
+  table.detail td.sd{width:150px}
+  table.detail input{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:#faf6ec;outline:none;font-size:14px}
+  table.detail input:focus{border-color:var(--blue);background:#fff}
+  select.side{width:100%;padding:8px 6px;border:1px solid #e0d6bf;border-radius:8px;background:#fbf6e6;color:#5b3d0a;font-size:12.5px}
+  .auto-hint{font-size:12px;margin-top:8px;color:var(--green);font-weight:600}
+  .pt-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .pt-col-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+  @media(max-width:700px){.pt-grid{grid-template-columns:1fr}}
+  /* preview toggle only matters on narrow screens */
+  #previewToggle{display:none}
+  @media(max-width:980px){#previewToggle{display:inline-block}}
+  .qp{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .qp-lbl{font-size:12px;color:var(--muted);font-weight:600;margin-right:2px}
+  .chip{background:#efe7d3;color:var(--blue);border:1px solid #e0d6bf;border-radius:6px;padding:5px 12px;font-size:13px;font-weight:700}
+  .chip:active{background:var(--blue);color:#fff}
+
+  /* history */
+  .hist-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid var(--line);
+             border-radius:10px;margin-bottom:8px;background:#faf6ec}
+  .hist-item .who{font-weight:700}
+  .hist-item .meta{font-size:12px;color:var(--muted)}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(15,25,40,.5);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:18px;margin-top:20px}
+  .modal h3{margin:0 0 14px}
+  .modal .close{float:right;background:none;border:none;font-size:22px;color:var(--muted)}
+  .sig-box{border:1px dashed var(--line);border-radius:10px;background:#faf6ec;padding:6px;text-align:center}
+  .sig-box canvas{width:100%;max-width:480px;height:150px;touch-action:none;cursor:crosshair;background:#fff;border-radius:6px}
+  .sig-box img{max-width:100%;max-height:150px}
+
+  .foot{text-align:center;color:var(--muted);font-size:12px;padding:20px 0}
+
+  /* two-column layout with live preview */
+  .layout{display:flex;gap:18px;align-items:flex-start}
+  .col-form{flex:1 1 460px;min-width:0}
+  .col-preview{flex:0 0 400px;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+  .preview-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .preview-bar .lbl{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+  @media(max-width:980px){
+    .layout{flex-direction:column}
+    .col-preview{position:static;flex:1 1 auto;width:100%;max-height:none;display:none}
+    .col-preview.show{display:block}
+  }
+  /* on-screen prescription sheet (mirrors the printout) */
+  .rx-paper{background:#fff;color:#111;border:1px solid var(--line);border-radius:8px;padding:18px;
+            box-shadow:0 2px 12px rgba(0,0,0,.10);font-family:Georgia,"Times New Roman",serif;font-size:12.5px;line-height:1.4}
+  .rx-paper .p-head{display:flex;justify-content:space-between;border-bottom:3px solid var(--blue);padding-bottom:8px}
+  .rx-paper .p-doc h1{margin:0;color:var(--blue);font-size:18px}
+  .rx-paper .p-doc .q{color:#333;font-size:11.5px}
+  .rx-paper .p-doc .clinic{margin-top:4px;font-size:11.5px}
+  .rx-paper .p-reg{text-align:right;font-size:11px;color:#333}
+  .rx-paper .p-rxno{text-align:right;font-size:11px;color:#666;margin-bottom:2px}
+  .rx-paper .p-pt{display:flex;flex-wrap:wrap;gap:4px 16px;border-bottom:1px solid #ccc;padding:8px 0;font-size:12px}
+  .rx-paper .p-allergy{margin-top:6px;font-size:12px;font-weight:700;color:#a3311f;border:1px solid #a3311f;border-radius:6px;padding:3px 7px;display:inline-block}
+  .rx-paper .p-line{margin-top:6px;font-size:12px}
+  .rx-paper .p-rxsym{font-size:26px;color:var(--blue);font-weight:700;margin:10px 0 2px}
+  .rx-paper table.p-tbl{width:100%;border-collapse:collapse;margin-top:4px}
+  .rx-paper table.p-tbl th{text-align:left;font-size:10.5px;color:#555;border-bottom:1px solid #999;padding:4px 3px}
+  .rx-paper table.p-tbl td{padding:5px 3px;border-bottom:1px solid #e2e2e2;vertical-align:top;font-size:11.5px}
+  .rx-paper .p-dose{font-weight:700}
+  .rx-paper .p-sub{font-size:10px;color:#555}
+  .rx-paper table.p-tbl th{text-transform:uppercase}
+  .rx-paper .p-sign{margin-top:26px;text-align:right;font-size:11.5px}
+  .rx-paper .p-sign img{max-height:52px;max-width:170px;display:block;margin-left:auto;margin-bottom:2px}
+  .rx-paper .p-signname{font-weight:700;border-top:1px solid #000;display:inline-block;padding-top:3px;min-width:150px}
+  .rx-paper .p-reg2{font-size:11px;color:#333;margin-top:2px}
+  .rx-paper .p-foot{margin-top:16px;border-top:1px solid #ccc;padding-top:6px;font-size:10px;color:#666;text-align:center}
+  .rx-paper .empty-sheet{color:#aaa;text-align:center;padding:30px 0;font-style:italic}
+
+  /* ---------- PRINT ---------- */
+  #print-area{display:none}
+  @media print{
+    body{background:#fff}
+    .wrap,.topbar,.overlay{display:none !important}
+    #print-area{display:block !important;padding:0;color:#000;font-size:10px}
+    .p-head{display:flex;justify-content:space-between;border-bottom:2px solid var(--blue);padding-bottom:6px}
+    .p-doc h1{margin:0;color:var(--blue);font-size:15px}
+    .p-doc .q{color:#333;font-size:9.5px}
+    .p-doc .clinic{margin-top:2px;font-size:9.5px}
+    .p-reg{text-align:right;font-size:9px;color:#333}
+    .p-rxno{text-align:right;font-size:9px;color:#555;margin-bottom:2px}
+    .p-pt{display:flex;flex-wrap:wrap;gap:2px 18px;border-bottom:1px solid #ccc;padding:6px 0;font-size:10px}
+    .p-pt b{color:#000}
+    .p-rxsym{font-size:20px;color:var(--blue);font-weight:700;margin:8px 0 2px}
+    table.p-tbl{width:100%;border-collapse:collapse;margin-top:3px}
+    table.p-tbl th{text-align:left;font-size:9px;color:#555;border-bottom:1px solid #999;padding:3px 4px;text-transform:uppercase}
+    table.p-tbl td{padding:5px 4px;border-bottom:1px solid #e2e2e2;vertical-align:top;font-size:10px}
+    .p-sub{font-size:8.5px;color:#555}
+    .p-line{margin-top:5px;font-size:10px}
+    .p-dose{font-weight:700}
+    .p-adv{margin-top:10px;font-size:10px}
+    .p-sign{margin-top:30px;text-align:right;font-size:10px}
+    .p-sign img{max-height:50px;max-width:160px;display:block;margin-left:auto;margin-bottom:2px}
+    .p-signname{font-weight:700;border-top:1px solid #000;display:inline-block;padding-top:3px;min-width:160px}
+    .p-reg2{font-size:9.5px;color:#333;margin-top:2px}
+    .p-foot{margin-top:16px;border-top:1px solid #ccc;padding-top:5px;font-size:9px;color:#666;text-align:center}
+    @page{margin:16mm}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="rx">℞</div>
+  <h1>Prescription Generator</h1>
+  <div class="spacer"></div>
+  <button class="btn btn-sm" id="previewToggle" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="togglePreview()">👁 Preview</button>
+  <select id="doctorSelect" title="Active doctor"></select>
+</div>
+
+<div class="wrap">
+<div class="layout">
+<div class="col-form">
+
+  <!-- DOCTOR -->
+  <div class="card">
+    <h2>Doctor</h2>
+    <div id="docSummary" class="hint"></div>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-ghost btn-sm" onclick="openDoctor()">✎ Edit / Add doctor</button>
+    </div>
+  </div>
+
+  <!-- PATIENT -->
+  <div class="card">
+    <h2>Patient details</h2>
+    <div class="pt-grid">
+      <div>
+        <div class="pt-col-title">Demographics</div>
+        <div class="field"><label>Name</label>
+          <div style="display:flex;gap:6px">
+            <select id="pSalut" style="width:92px"><option value="">—</option><option>Mr</option><option>Mrs</option><option>Ms</option><option>Master</option><option>Baby</option><option>Dr</option></select>
+            <input id="pName" placeholder="Full name" style="flex:1">
+          </div>
+        </div>
+        <div class="grid g2" style="margin-top:12px">
+          <div class="field"><label>Age</label>
+            <div style="display:flex;gap:6px">
+              <input id="pAge" type="number" step="1" placeholder="e.g. 3" style="flex:1">
+              <select id="pAgeUnit" style="width:78px"><option value="years">years</option><option value="months">months</option><option value="days">days</option></select>
+            </div>
+          </div>
+          <div class="field"><label>Sex</label>
+            <select id="pSex"><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select>
+          </div>
+        </div>
+        <div class="grid g2" style="margin-top:12px">
+          <div class="field"><label>Weight (kg)</label><input id="pWeight" type="number" step="0.1" placeholder="kg"></div>
+          <div class="field"><label>Temp</label>
+            <div style="display:flex;gap:6px">
+              <input id="pTemp" placeholder="optional" style="flex:1">
+              <select id="pTempUnit" style="width:60px"><option>°F</option><option>°C</option></select>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-top:12px"><label>Date</label><input id="pDate" type="date"></div>
+      </div>
+      <div>
+        <div class="pt-col-title">Clinical</div>
+        <div class="field"><label>Complaints</label><input id="pComplaints" placeholder="e.g. Fever, cough x 3 days"></div>
+        <div class="field" style="margin-top:12px"><label>Past history (if significant)</label><input id="pHistory" placeholder="optional"></div>
+        <div class="field" style="margin-top:12px"><label>Diagnosis</label><input id="pDx" placeholder="e.g. Acute pharyngitis"></div>
+        <div class="grid g2" style="margin-top:12px">
+          <div class="field"><label>Review after</label><input id="pReview" placeholder="e.g. 5 days"></div>
+          <div class="field"><label>Follow-up date</label><input id="pFollow" type="date"></div>
+        </div>
+        <div class="field" style="margin-top:12px"><label>Allergies</label><input id="pAllergy" placeholder="Leave blank if none — prints “No known allergies”"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEDICINES -->
+  <div class="card">
+    <h2>Medicines</h2>
+    <div class="field ac">
+      <label>Find medicine — type a brand or generic (e.g. Augmentin, Amoxicillin, Dolo)</label>
+      <input id="medSearch" autocomplete="off" placeholder="Type a brand or generic name…">
+      <div id="acList" class="ac-list" style="display:none"></div>
+    </div>
+
+    <div class="detail-title">Details</div>
+    <table class="detail">
+      <tr><td class="dl">Brand</td><td><input id="mBrand" placeholder="Brand name"></td>
+        <td class="sd"><select class="side" onchange="setField('mBrand',this)"><option value="">Brand ▾</option></select></td></tr>
+      <tr><td class="dl">Generic</td><td><input id="mGeneric" placeholder="Generic / composition"></td>
+        <td class="sd"><select class="side" id="genSide" onchange="setField('mGeneric',this)"><option value="">Generic ▾</option></select></td></tr>
+      <tr><td class="dl">Formulation</td><td><input id="mForm" placeholder="Tab / Syrup / …"></td>
+        <td class="sd"><select class="side" onchange="setField('mForm',this)">
+          <option value="">Formulation ▾</option><option>Tab</option><option>Cap</option><option>Syrup</option><option>Suspension</option>
+          <option>Drops</option><option>Cream</option><option>Ointment</option><option>Gel</option><option>Lotion</option>
+          <option>Inj</option><option>Inhaler</option><option>Respule (neb)</option><option>Nasal spray</option><option>Nasal drops</option>
+          <option>Eye drops</option><option>Ear drops</option><option>Sachet</option><option>Pessary</option><option>Mouth paint</option><option>Gargle</option>
+        </select></td></tr>
+      <tr><td class="dl">Dose</td>
+        <td><div style="display:flex;gap:6px"><input id="mDose" placeholder="amount" style="flex:1"><input id="mUnit" placeholder="unit" style="width:96px"></div></td>
+        <td class="sd"><select class="side" onchange="setField('mUnit',this)">
+          <option value="">Unit ▾</option><option>ml</option><option>drops</option><option>tab</option><option>cap</option><option>puff</option><option>spray</option><option>sachet</option><option>mg</option><option>application</option><option>unit</option>
+        </select></td></tr>
+      <tr><td class="dl">Freq</td><td><input id="mDosage" placeholder="1-0-1"></td>
+        <td class="sd"><select class="side" onchange="setField('mDosage',this)">
+          <option value="">Frequency ▾</option><option value="1-0-0">Once daily (1-0-0)</option><option value="1-0-1">Twice daily (1-0-1)</option>
+          <option value="1-1-1">3 times (1-1-1)</option><option value="1-1-1-1">4 times (1-1-1-1)</option>
+          <option value="0-0-1">At night (0-0-1)</option>
+          <option value="4 Hourly">4 Hourly</option><option value="6 Hourly">6 Hourly</option><option value="8 Hourly">8 Hourly</option>
+          <option value="SOS">SOS / PRN</option><option value="STAT">Stat (single)</option><option value="weekly">Once weekly</option>
+        </select></td></tr>
+      <tr><td class="dl">Route</td><td><input id="mRoute" placeholder="Oral"></td>
+        <td class="sd"><select class="side" onchange="setField('mRoute',this)">
+          <option value="">Route ▾</option><option>Oral</option><option>Nasal</option><option>Rectal</option><option>Topical</option>
+          <option>IM</option><option>S/C</option><option>IV</option><option>Inhalation</option><option>Nebulised</option><option>Both ears</option><option>Both eyes</option><option>Sublingual</option>
+        </select></td></tr>
+      <tr><td class="dl">Food</td><td><input id="mFood" placeholder="Before / After food"></td>
+        <td class="sd"><select class="side" onchange="setField('mFood',this)">
+          <option value="">Food ▾</option><option>Before food</option><option>After food</option><option>With food</option><option>Empty stomach</option>
+        </select></td></tr>
+      <tr><td class="dl">Comment</td><td colspan="2"><input id="mNote" placeholder="optional note printed under the drug"></td></tr>
+      <tr><td class="dl">Duration</td><td><input id="mDur" placeholder="5 days"></td>
+        <td class="sd"><select class="side" onchange="setField('mDur',this)">
+          <option value="">Duration ▾</option><option>1 day</option><option>3 days</option><option>5 days</option><option>1 week</option><option>2 weeks</option><option>1 month</option><option>2 months</option><option>3 months</option><option>6 months</option>
+        </select></td></tr>
+    </table>
+    <div class="hint" id="sigLine"></div>
+    <div class="auto-hint" id="autoDoseHint"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn-primary btn-sm" onclick="addMed()">＋ Add to Prescription</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearMedForm()">Clear</button>
+    </div>
+    <div class="hint">For children ≤ 30 kg, the dose auto-calculates for common drugs once weight is entered. Above 30 kg, enter the dose yourself.</div>
+  </div>
+
+  <!-- RX LIST -->
+  <div class="card">
+    <h2>Prescription (℞)</h2>
+    <div class="btn-row" style="margin-bottom:10px">
+      <select id="favLoad" onchange="loadFavorite()" style="flex:1;min-width:160px"><option value="">📋 Load a template…</option></select>
+      <button class="btn btn-ghost btn-sm" onclick="saveFavorite()">＋ Save as template</button>
+      <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteFavorite()">Delete</button>
+    </div>
+    <div id="rxList"><div class="empty">No medicines added yet.</div></div>
+    <div class="field" style="margin-top:14px"><label>General advice / instructions</label>
+      <textarea id="advice" rows="2" placeholder="e.g. Plenty of oral fluids, rest, review if fever &gt; 3 days"></textarea>
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="card">
+    <div class="btn-row">
+      <button class="btn btn-green" onclick="printRx()">🖨 Print / Save as PDF</button>
+      <button class="btn btn-primary" onclick="saveRx()">💾 Save prescription</button>
+      <button class="btn btn-ghost" onclick="newRx()">＋ New / Clear</button>
+    </div>
+    <div class="hint">To save as PDF: press Print, then choose “Save as PDF” as the printer/destination.</div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="card">
+    <h2>Saved prescriptions</h2>
+    <div class="field"><input id="histSearch" placeholder="🔍 Search by patient, diagnosis or date" oninput="renderHistory()"></div>
+    <div id="histList" style="margin-top:10px"><div class="empty">Nothing saved yet.</div></div>
+  </div>
+
+  <!-- DATA / BACKUP -->
+  <div class="card">
+    <h2>Backup</h2>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm" onclick="backupData()">⬇ Backup to file</button>
+      <label class="btn btn-ghost btn-sm" style="margin:0">⬆ Restore from file
+        <input type="file" id="restoreFile" accept="application/json,.json" style="display:none" onchange="restoreData(event)">
+      </label>
+    </div>
+    <div class="hint">Backup saves all profiles, signatures &amp; prescriptions to one file. Use Restore to move everything to another device (or after reinstalling).</div>
+  </div>
+
+  <div class="foot">For use by a registered medical practitioner. Not a substitute for clinical judgment.<br>All data is stored only on this device (offline). Nothing is uploaded.</div>
+
+</div><!-- /col-form -->
+
+<div class="col-preview">
+  <div class="preview-bar">
+    <span class="lbl">Live preview</span>
+    <button class="btn btn-green btn-sm" onclick="printRx()">🖨 Print / PDF</button>
+  </div>
+  <div id="rxPaper" class="rx-paper"></div>
+</div>
+
+</div><!-- /layout -->
+</div>
+
+<!-- DOCTOR MODAL -->
+<div class="overlay" id="docOverlay">
+  <div class="modal">
+    <button class="close" onclick="closeDoctor()">×</button>
+    <h3>Doctor profile</h3>
+    <div class="field"><label>Choose profile</label>
+      <select id="docPicker" onchange="loadDocToForm()"></select>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="field"><label>Doctor name</label><input id="dName" placeholder="Dr. …"></div>
+      <div class="field"><label>Qualifications</label><input id="dQual" placeholder="MBBS, MD (Pediatrics)"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="field"><label>Speciality / Title</label><input id="dSpec" placeholder="Consultant Pediatrician"></div>
+      <div class="field"><label>Reg. No.</label><input id="dReg" placeholder="Medical council reg no."></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>Medical Council (short code — prints before Reg No)</label><input id="dCouncil" placeholder="e.g. TNMC"></div>
+    <div class="field" style="margin-top:12px"><label>Footer line (optional — prints at the very bottom)</label><input id="dFooter" placeholder="e.g. Clinic timings, or leave blank"></div>
+    <div class="field" style="margin-top:12px"><label>Clinic / Hospital name</label><input id="dClinic" placeholder="Clinic name"></div>
+    <div class="field" style="margin-top:12px"><label>Address</label><input id="dAddr" placeholder="Street, City"></div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="field"><label>Phone</label><input id="dPhone" placeholder="+91 …"></div>
+      <div class="field"><label>Timing / Email</label><input id="dExtra" placeholder="Mon–Sat 10–1, 5–8"></div>
+    </div>
+
+    <div class="field" style="margin-top:14px">
+      <label>Signature</label>
+      <div class="sig-box">
+        <canvas id="sigCanvas" width="480" height="150"></canvas>
+        <img id="sigPreview" alt="signature" style="display:none">
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="clearSig()">Clear &amp; draw</button>
+        <label class="btn btn-ghost btn-sm" style="margin:0">⬆ Upload image
+          <input type="file" id="sigUpload" accept="image/*" style="display:none" onchange="uploadSig(event)">
+        </label>
+      </div>
+      <div class="hint">Draw with mouse/finger, or upload a photo of your signature (transparent PNG works best). Saved with this doctor.</div>
+    </div>
+
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-primary btn-sm" onclick="saveDoctor()">Save doctor</button>
+      <button class="btn btn-ghost btn-sm" onclick="newDoctor()">＋ New doctor</button>
+      <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteDoctor()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT AREA -->
+<div id="print-area"></div>
+
+<script>
+/* ---------------- storage ---------------- */
+const DB={
+  get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))}
+};
+
+/* ---------------- medicine formulary (starter list) ---------------- */
+/* Common pediatric + general medicines. Users can add any custom med too. */
+const FORMULARY=[
+  {name:"Paracetamol syrup 250mg/5ml", dose:"as per weight", freq:"QID", dur:"3 days", when:"After food"},
+  {name:"Paracetamol drops 100mg/ml", dose:"as per weight", freq:"SOS", dur:"", when:""},
+  {name:"Ibuprofen susp 100mg/5ml", dose:"as per weight", freq:"TDS", dur:"3 days", when:"After food"},
+  {name:"Mefenamic acid susp 50mg/5ml", dose:"as per weight", freq:"SOS", dur:"", when:"After food"},
+  {name:"Amoxicillin susp 125mg/5ml", dose:"as per weight", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin susp 250mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin-Clavulanate susp 228mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin-Clavulanate susp 457mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Azithromycin susp 200mg/5ml", dose:"as per weight", freq:"OD", dur:"3 days", when:"Before food"},
+  {name:"Cefixime susp 100mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefpodoxime susp 50mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cephalexin susp 125mg/5ml", dose:"as per weight", freq:"QID", dur:"5 days", when:"After food"},
+  {name:"Cefuroxime susp 125mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Metronidazole susp 100mg/5ml", dose:"as per weight", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Ofloxacin susp 50mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cetirizine syrup 5mg/5ml", dose:"5 ml", freq:"HS", dur:"5 days", when:""},
+  {name:"Levocetirizine syrup 2.5mg/5ml", dose:"5 ml", freq:"HS", dur:"5 days", when:""},
+  {name:"Chlorpheniramine syrup", dose:"5 ml", freq:"TDS", dur:"3 days", when:""},
+  {name:"Cyproheptadine syrup", dose:"5 ml", freq:"BD", dur:"", when:""},
+  {name:"Salbutamol syrup 2mg/5ml", dose:"as per weight", freq:"TDS", dur:"5 days", when:""},
+  {name:"Ambroxol pediatric syrup", dose:"as per weight", freq:"TDS", dur:"5 days", when:""},
+  {name:"Bromhexine pediatric syrup", dose:"5 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Ondansetron syrup 2mg/5ml", dose:"as per weight", freq:"SOS", dur:"", when:"Before food"},
+  {name:"Domperidone susp 5mg/5ml", dose:"as per weight", freq:"TDS", dur:"3 days", when:"Before food"},
+  {name:"ORS (Oral Rehydration Salts)", dose:"after each loose stool", freq:"SOS", dur:"", when:""},
+  {name:"Zinc syrup 20mg/5ml", dose:"5 ml", freq:"OD", dur:"14 days", when:"After food"},
+  {name:"Racecadotril sachet (peds)", dose:"as per weight", freq:"TDS", dur:"", when:""},
+  {name:"Multivitamin syrup", dose:"5 ml", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Iron + Folic acid syrup", dose:"as per weight", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Vitamin D3 drops 400 IU", dose:"1 ml", freq:"OD", dur:"", when:""},
+  {name:"Cholecalciferol 60000 IU sachet", dose:"1 sachet", freq:"weekly", dur:"6 weeks", when:"After food"},
+  {name:"Prednisolone syrup 5mg/5ml", dose:"as per weight", freq:"OD", dur:"3 days", when:"After food"},
+  {name:"Albendazole susp 400mg/10ml", dose:"10 ml", freq:"STAT", dur:"single dose", when:"After food"},
+  {name:"Nasal saline drops 0.65%", dose:"2 drops", freq:"TDS", dur:"", when:""},
+  {name:"Xylometazoline nasal drops 0.05%", dose:"1 drop", freq:"BD", dur:"3 days", when:""},
+  {name:"Budesonide nebulisation 0.5mg", dose:"1 respule", freq:"BD", dur:"5 days", when:""},
+  {name:"Levosalbutamol nebulisation", dose:"1 respule", freq:"TDS", dur:"", when:""},
+  {name:"Cough syrup (soothing, peds)", dose:"5 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Paracetamol 500mg tab", dose:"1 tab", freq:"TDS", dur:"3 days", when:"After food"},
+  {name:"Paracetamol 650mg tab", dose:"1 tab", freq:"TDS", dur:"3 days", when:"After food"},
+  {name:"Ibuprofen 200mg tab", dose:"1 tab", freq:"TDS", dur:"3 days", when:"After food"},
+  {name:"Ibuprofen 400mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Ibuprofen + Paracetamol tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Diclofenac 50mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Diclofenac SR 100mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Aceclofenac 100mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Aceclofenac + Paracetamol tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Aceclofenac + Serratiopeptidase tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Naproxen 250mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Naproxen 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Etoricoxib 60mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Etoricoxib 90mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Aspirin 75mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Aspirin 150mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Tramadol 50mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Tramadol + Paracetamol tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Mefenamic acid 500mg tab", dose:"1 tab", freq:"TDS", dur:"3 days", when:"After food"},
+  {name:"Nimesulide 100mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Ketorolac 10mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Thiocolchicoside + Aceclofenac tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Chlorzoxazone + Paracetamol tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Diclofenac gel (topical)", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Diclofenac + Methyl salicylate spray", dose:"1 spray", freq:"BD", dur:"", when:""},
+  {name:"Amoxicillin 250mg cap", dose:"1 cap", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin 500mg cap", dose:"1 cap", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin-Clavulanate 375mg tab", dose:"1 tab", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin-Clavulanate 625mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Amoxicillin-Clavulanate 1g tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Ampicillin 500mg cap", dose:"1 cap", freq:"QID", dur:"5 days", when:"Before food"},
+  {name:"Cloxacillin 500mg cap", dose:"1 cap", freq:"QID", dur:"5 days", when:"Before food"},
+  {name:"Amoxicillin + Cloxacillin cap", dose:"1 cap", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Cephalexin 500mg cap", dose:"1 cap", freq:"QID", dur:"5 days", when:"After food"},
+  {name:"Cefadroxil 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefuroxime 250mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefuroxime 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefixime 200mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefixime 400mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Cefixime + Clavulanic acid tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefixime + Ofloxacin tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefpodoxime 200mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefpodoxime + Clavulanic acid tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cefdinir 300mg cap", dose:"1 cap", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Azithromycin 250mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"Before food"},
+  {name:"Azithromycin 500mg tab", dose:"1 tab", freq:"OD", dur:"3 days", when:"Before food"},
+  {name:"Clarithromycin 250mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Clarithromycin 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Roxithromycin 150mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"Before food"},
+  {name:"Erythromycin 250mg tab", dose:"1 tab", freq:"QID", dur:"5 days", when:"After food"},
+  {name:"Doxycycline 100mg cap", dose:"1 cap", freq:"BD", dur:"7 days", when:"After food"},
+  {name:"Minocycline 100mg cap", dose:"1 cap", freq:"BD", dur:"7 days", when:"After food"},
+  {name:"Ciprofloxacin 250mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Ciprofloxacin 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Levofloxacin 250mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Levofloxacin 500mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Levofloxacin 750mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Ofloxacin 200mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Ofloxacin + Ornidazole tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Norfloxacin 400mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Norfloxacin + Tinidazole tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Moxifloxacin 400mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:"After food"},
+  {name:"Metronidazole 200mg tab", dose:"1 tab", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Metronidazole 400mg tab", dose:"1 tab", freq:"TDS", dur:"5 days", when:"After food"},
+  {name:"Tinidazole 500mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Ornidazole 500mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Secnidazole 1g tab", dose:"1 tab", freq:"STAT", dur:"single dose", when:"After food"},
+  {name:"Nitrofurantoin 100mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Cotrimoxazole DS tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Faropenem 200mg tab", dose:"1 tab", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Linezolid 600mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Rifaximin 400mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Fluconazole 150mg tab", dose:"1 tab", freq:"weekly", dur:"", when:""},
+  {name:"Fluconazole 200mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Itraconazole 100mg cap", dose:"1 cap", freq:"BD", dur:"", when:"After food"},
+  {name:"Ketoconazole 200mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Terbinafine 250mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Griseofulvin 250mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Clotrimazole cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Ketoconazole cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Luliconazole cream", dose:"apply locally", freq:"OD", dur:"", when:""},
+  {name:"Terbinafine cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Acyclovir 400mg tab", dose:"1 tab", freq:"5 times", dur:"5 days", when:"After food"},
+  {name:"Acyclovir 800mg tab", dose:"1 tab", freq:"5 times", dur:"7 days", when:"After food"},
+  {name:"Valacyclovir 500mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Oseltamivir 75mg cap", dose:"1 cap", freq:"BD", dur:"5 days", when:"After food"},
+  {name:"Albendazole 400mg tab", dose:"1 tab", freq:"STAT", dur:"single dose", when:"After food"},
+  {name:"Mebendazole 100mg tab", dose:"1 tab", freq:"BD", dur:"3 days", when:"After food"},
+  {name:"Ivermectin 12mg tab", dose:"1 tab", freq:"STAT", dur:"single dose", when:"After food"},
+  {name:"Diethylcarbamazine 100mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"After food"},
+  {name:"Hydroxychloroquine 200mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Pantoprazole 40mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Pantoprazole + Domperidone cap", dose:"1 cap", freq:"OD", dur:"", when:"Before food"},
+  {name:"Omeprazole 20mg cap", dose:"1 cap", freq:"OD", dur:"", when:"Before food"},
+  {name:"Esomeprazole 40mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Rabeprazole 20mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Rabeprazole + Domperidone cap", dose:"1 cap", freq:"OD", dur:"", when:"Before food"},
+  {name:"Lansoprazole 30mg cap", dose:"1 cap", freq:"OD", dur:"", when:"Before food"},
+  {name:"Ranitidine 150mg tab", dose:"1 tab", freq:"BD", dur:"", when:"Before food"},
+  {name:"Famotidine 40mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Domperidone 10mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Metoclopramide 10mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Ondansetron 4mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Ondansetron 8mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Dicyclomine 10mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Drotaverine 40mg tab", dose:"1 tab", freq:"TDS", dur:"", when:""},
+  {name:"Drotaverine + Mefenamic acid tab", dose:"1 tab", freq:"SOS", dur:"", when:"After food"},
+  {name:"Mebeverine 135mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Sucralfate suspension", dose:"10 ml", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Antacid gel (oral)", dose:"10 ml", freq:"TDS", dur:"", when:"After food"},
+  {name:"Simethicone drops", dose:"1 ml", freq:"SOS", dur:"", when:""},
+  {name:"Loperamide 2mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Racecadotril 100mg cap", dose:"1 cap", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Lactulose solution", dose:"15 ml", freq:"HS", dur:"", when:""},
+  {name:"Bisacodyl 5mg tab", dose:"2 tab", freq:"HS", dur:"", when:""},
+  {name:"Ispaghula husk sachet", dose:"1 sachet", freq:"HS", dur:"", when:""},
+  {name:"Probiotic capsule", dose:"1 cap", freq:"OD", dur:"", when:"After food"},
+  {name:"Ursodeoxycholic acid 300mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Mesalamine 400mg tab", dose:"1 tab", freq:"TDS", dur:"", when:""},
+  {name:"Cetirizine 10mg tab", dose:"1 tab", freq:"HS", dur:"5 days", when:""},
+  {name:"Levocetirizine 5mg tab", dose:"1 tab", freq:"HS", dur:"5 days", when:""},
+  {name:"Fexofenadine 120mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:""},
+  {name:"Fexofenadine 180mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:""},
+  {name:"Loratadine 10mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:""},
+  {name:"Desloratadine 5mg tab", dose:"1 tab", freq:"OD", dur:"5 days", when:""},
+  {name:"Bilastine 20mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Ebastine 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Rupatadine 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Hydroxyzine 25mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Chlorpheniramine 4mg tab", dose:"1 tab", freq:"TDS", dur:"3 days", when:""},
+  {name:"Montelukast 10mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Montelukast + Levocetirizine tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Montelukast + Fexofenadine tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Ambroxol + Guaifenesin + Terbutaline syrup", dose:"10 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Bromhexine syrup", dose:"10 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Dextromethorphan syrup", dose:"10 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Levocloperastine syrup", dose:"10 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Codeine + Chlorpheniramine syrup", dose:"5 ml", freq:"TDS", dur:"3 days", when:""},
+  {name:"Acebrophylline 100mg cap", dose:"1 cap", freq:"BD", dur:"", when:""},
+  {name:"Doxofylline 400mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Theophylline SR 400mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Salbutamol 2mg tab", dose:"1 tab", freq:"TDS", dur:"", when:""},
+  {name:"Salbutamol 4mg tab", dose:"1 tab", freq:"TDS", dur:"", when:""},
+  {name:"Salbutamol MDI inhaler 100mcg", dose:"2 puffs", freq:"SOS", dur:"", when:""},
+  {name:"Budesonide inhaler 200mcg", dose:"2 puffs", freq:"BD", dur:"", when:""},
+  {name:"Budesonide + Formoterol inhaler", dose:"2 puffs", freq:"BD", dur:"", when:""},
+  {name:"Fluticasone + Salmeterol inhaler", dose:"2 puffs", freq:"BD", dur:"", when:""},
+  {name:"Ipratropium inhaler", dose:"2 puffs", freq:"QID", dur:"", when:""},
+  {name:"Tiotropium 18mcg inhaler", dose:"1 cap", freq:"OD", dur:"", when:""},
+  {name:"Xylometazoline nasal drops 0.1%", dose:"1 drop", freq:"BD", dur:"3 days", when:""},
+  {name:"Oxymetazoline nasal spray", dose:"1 spray", freq:"BD", dur:"3 days", when:""},
+  {name:"Fluticasone nasal spray", dose:"1 spray", freq:"BD", dur:"", when:""},
+  {name:"Mometasone nasal spray", dose:"1 spray", freq:"OD", dur:"", when:""},
+  {name:"Azelastine nasal spray", dose:"1 spray", freq:"BD", dur:"", when:""},
+  {name:"Amlodipine 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Amlodipine 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Telmisartan 40mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Telmisartan 80mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Telmisartan + Amlodipine tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Telmisartan + Hydrochlorothiazide tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Losartan 50mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Losartan + Hydrochlorothiazide tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Olmesartan 20mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Ramipril 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Enalapril 5mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Metoprolol 25mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Metoprolol XL 50mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Atenolol 50mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Bisoprolol 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Carvedilol 6.25mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Nebivolol 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Cilnidipine 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Hydrochlorothiazide 25mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Chlorthalidone 12.5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Furosemide 40mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Torsemide 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Spironolactone 25mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Clopidogrel 75mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Aspirin + Clopidogrel tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Atorvastatin 10mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Atorvastatin 20mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Atorvastatin 40mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Rosuvastatin 10mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Rosuvastatin 20mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Fenofibrate 160mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Isosorbide mononitrate 20mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Ivabradine 5mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Digoxin 0.25mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Metformin 500mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Metformin 1000mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Metformin SR 500mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Glimepiride 1mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Glimepiride 2mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Glimepiride + Metformin tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Gliclazide 80mg tab", dose:"1 tab", freq:"OD", dur:"", when:"Before food"},
+  {name:"Teneligliptin 20mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Sitagliptin 100mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Vildagliptin 50mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Dapagliflozin 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Empagliflozin 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Pioglitazone 15mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Voglibose 0.3mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"Before food"},
+  {name:"Levothyroxine 25mcg tab", dose:"1 tab", freq:"OD", dur:"", when:"Empty stomach"},
+  {name:"Levothyroxine 50mcg tab", dose:"1 tab", freq:"OD", dur:"", when:"Empty stomach"},
+  {name:"Levothyroxine 100mcg tab", dose:"1 tab", freq:"OD", dur:"", when:"Empty stomach"},
+  {name:"Prednisolone 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Prednisolone 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Deflazacort 6mg tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Methylprednisolone 4mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Dexamethasone 0.5mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Multivitamin tab", dose:"1 tab", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Multivitamin + Multimineral cap", dose:"1 cap", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Vitamin B-complex tab", dose:"1 tab", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Vitamin B1 + B6 + B12 tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Methylcobalamin 1500mcg tab", dose:"1 tab", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Vitamin C 500mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Vitamin D3 60000 IU sachet", dose:"1 sachet", freq:"weekly", dur:"6 weeks", when:"After food"},
+  {name:"Calcium + Vitamin D3 tab", dose:"1 tab", freq:"OD", dur:"30 days", when:"After food"},
+  {name:"Calcium citrate + D3 tab", dose:"1 tab", freq:"BD", dur:"", when:"After food"},
+  {name:"Ferrous ascorbate + Folic acid tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Ferrous sulphate + Folic acid tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Folic acid 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Omega-3 fish oil cap", dose:"1 cap", freq:"OD", dur:"", when:"After food"},
+  {name:"Vitamin E 400mg cap", dose:"1 cap", freq:"OD", dur:"", when:"After food"},
+  {name:"Zinc 50mg tab", dose:"1 tab", freq:"OD", dur:"", when:"After food"},
+  {name:"Amitriptyline 10mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Gabapentin 300mg cap", dose:"1 cap", freq:"TDS", dur:"", when:""},
+  {name:"Pregabalin 75mg cap", dose:"1 cap", freq:"BD", dur:"", when:""},
+  {name:"Pregabalin + Methylcobalamin cap", dose:"1 cap", freq:"BD", dur:"", when:""},
+  {name:"Duloxetine 20mg cap", dose:"1 cap", freq:"OD", dur:"", when:""},
+  {name:"Escitalopram 10mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Sertraline 50mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Alprazolam 0.25mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Clonazepam 0.5mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Etizolam 0.5mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Propranolol 40mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Betahistine 16mg tab", dose:"1 tab", freq:"TDS", dur:"", when:"After food"},
+  {name:"Flunarizine 10mg tab", dose:"1 tab", freq:"HS", dur:"", when:""},
+  {name:"Sumatriptan 50mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Levetiracetam 500mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Tamsulosin 0.4mg cap", dose:"1 cap", freq:"OD", dur:"", when:"After food"},
+  {name:"Tamsulosin + Dutasteride cap", dose:"1 cap", freq:"OD", dur:"", when:"After food"},
+  {name:"Finasteride 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Solifenacin 5mg tab", dose:"1 tab", freq:"OD", dur:"", when:""},
+  {name:"Sildenafil 50mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Tadalafil 10mg tab", dose:"1 tab", freq:"SOS", dur:"", when:""},
+  {name:"Tranexamic acid 500mg tab", dose:"1 tab", freq:"TDS", dur:"", when:""},
+  {name:"Tranexamic acid + Mefenamic acid tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Norethisterone 5mg tab", dose:"1 tab", freq:"BD", dur:"", when:""},
+  {name:"Progesterone 200mg cap", dose:"1 cap", freq:"HS", dur:"", when:""},
+  {name:"Clotrimazole vaginal pessary", dose:"1 pessary", freq:"HS", dur:"", when:""},
+  {name:"Mupirocin ointment", dose:"apply locally", freq:"TDS", dur:"", when:""},
+  {name:"Fusidic acid cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Betamethasone cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Clobetasol cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Mometasone cream", dose:"apply locally", freq:"OD", dur:"", when:""},
+  {name:"Betamethasone + Neomycin cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Calamine lotion", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Permethrin 5% cream", dose:"apply locally", freq:"HS", dur:"", when:""},
+  {name:"Silver sulfadiazine cream", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Adapalene gel", dose:"apply locally", freq:"HS", dur:"", when:""},
+  {name:"Clindamycin gel", dose:"apply locally", freq:"BD", dur:"", when:""},
+  {name:"Benzoyl peroxide gel", dose:"apply locally", freq:"HS", dur:"", when:""},
+  {name:"Ivermectin + Permethrin lotion", dose:"apply locally", freq:"HS", dur:"", when:""},
+  {name:"Moxifloxacin eye drops", dose:"1 drop", freq:"QID", dur:"", when:""},
+  {name:"Ciprofloxacin eye/ear drops", dose:"1 drop", freq:"QID", dur:"", when:""},
+  {name:"Tobramycin eye drops", dose:"1 drop", freq:"QID", dur:"", when:""},
+  {name:"Carboxymethylcellulose eye drops", dose:"1 drop", freq:"QID", dur:"", when:""},
+  {name:"Olopatadine eye drops", dose:"1 drop", freq:"BD", dur:"", when:""},
+  {name:"Ofloxacin ear drops", dose:"2 drops", freq:"BD", dur:"", when:""},
+  {name:"Clotrimazole ear drops", dose:"2 drops", freq:"BD", dur:"", when:""},
+  {name:"Clotrimazole mouth paint", dose:"apply locally", freq:"TDS", dur:"", when:""},
+  {name:"Chlorhexidine mouthwash", dose:"gargle", freq:"BD", dur:"", when:""},
+  {name:"Povidone-iodine gargle", dose:"gargle", freq:"BD", dur:"", when:""},
+];
+/* merge user-added meds */
+const BRANDS=[
+  {name:"Dolo 650", brand:"Dolo 650", generic:"Paracetamol 650mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Calpol 250 Syrup", brand:"Calpol 250 Syrup", generic:"Paracetamol 250mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Crocin Advance 500", brand:"Crocin Advance 500", generic:"Paracetamol 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Meftal 500", brand:"Meftal 500", generic:"Mefenamic acid 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Meftal-P Syrup", brand:"Meftal-P Syrup", generic:"Mefenamic acid 50mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"SOS", route:"Oral", food:"After food", dur:""},
+  {name:"Meftal Spas", brand:"Meftal Spas", generic:"Mefenamic acid 250mg + Dicyclomine 10mg", form:"Tab", dose:"1", unit:"tab", freq:"SOS", route:"Oral", food:"After food", dur:""},
+  {name:"Combiflam", brand:"Combiflam", generic:"Ibuprofen 400mg + Paracetamol 325mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Brufen 400", brand:"Brufen 400", generic:"Ibuprofen 400mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Ibugesic Plus Syrup", brand:"Ibugesic Plus Syrup", generic:"Ibuprofen 100mg + Paracetamol 162.5mg / 5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Zerodol-SP", brand:"Zerodol-SP", generic:"Aceclofenac 100mg + Serratiopeptidase 15mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Zerodol-P", brand:"Zerodol-P", generic:"Aceclofenac 100mg + Paracetamol 325mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Hifenac 100", brand:"Hifenac 100", generic:"Aceclofenac 100mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Volini Gel", brand:"Volini Gel", generic:"Diclofenac gel (topical)", form:"Gel", dose:"apply", unit:"", freq:"1-0-1", route:"Topical", food:"", dur:""},
+  {name:"Voveran 50", brand:"Voveran 50", generic:"Diclofenac 50mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Nise 100", brand:"Nise 100", generic:"Nimesulide 100mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Ultracet", brand:"Ultracet", generic:"Tramadol 37.5mg + Paracetamol 325mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Nucoxia 90", brand:"Nucoxia 90", generic:"Etoricoxib 90mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Ecosprin 75", brand:"Ecosprin 75", generic:"Aspirin 75mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Augmentin 625 Duo", brand:"Augmentin 625 Duo", generic:"Amoxicillin 500mg + Clavulanic acid 125mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Augmentin DDS Syrup", brand:"Augmentin DDS Syrup", generic:"Amoxicillin 400mg + Clavulanic acid 57mg / 5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Clavam 625", brand:"Clavam 625", generic:"Amoxicillin 500mg + Clavulanic acid 125mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Moxikind-CV 625", brand:"Moxikind-CV 625", generic:"Amoxicillin 500mg + Clavulanic acid 125mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Mox 500", brand:"Mox 500", generic:"Amoxicillin 500mg", form:"Cap", dose:"1", unit:"cap", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Novamox 500", brand:"Novamox 500", generic:"Amoxicillin 500mg", form:"Cap", dose:"1", unit:"cap", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Novamox Syrup 250", brand:"Novamox Syrup 250", generic:"Amoxicillin 250mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Azithral 500", brand:"Azithral 500", generic:"Azithromycin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Azee 500", brand:"Azee 500", generic:"Azithromycin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Azithral 200 Syrup", brand:"Azithral 200 Syrup", generic:"Azithromycin 200mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Zifi 200", brand:"Zifi 200", generic:"Cefixime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Taxim-O 200", brand:"Taxim-O 200", generic:"Cefixime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Zifi 50 Syrup", brand:"Zifi 50 Syrup", generic:"Cefixime 100mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Cepodem 200", brand:"Cepodem 200", generic:"Cefpodoxime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Cepodem Syrup 50", brand:"Cepodem Syrup 50", generic:"Cefpodoxime 50mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Ceff 500", brand:"Ceff 500", generic:"Cephalexin 500mg", form:"Cap", dose:"1", unit:"cap", freq:"1-1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Cefakind 500", brand:"Cefakind 500", generic:"Cefuroxime 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Cifran 500", brand:"Cifran 500", generic:"Ciprofloxacin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Ciplox 500", brand:"Ciplox 500", generic:"Ciprofloxacin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Levoflox 500", brand:"Levoflox 500", generic:"Levofloxacin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Zenflox 200", brand:"Zenflox 200", generic:"Ofloxacin 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"O2 Tab", brand:"O2 Tab", generic:"Ofloxacin 200mg + Ornidazole 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Norflox-TZ", brand:"Norflox-TZ", generic:"Norfloxacin 400mg + Tinidazole 600mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Doxt 100", brand:"Doxt 100", generic:"Doxycycline 100mg", form:"Cap", dose:"1", unit:"cap", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Althrocin 250", brand:"Althrocin 250", generic:"Erythromycin 250mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Roxid 150", brand:"Roxid 150", generic:"Roxithromycin 150mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"Before food", dur:""},
+  {name:"Clarion 500", brand:"Clarion 500", generic:"Clarithromycin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Flagyl 400", brand:"Flagyl 400", generic:"Metronidazole 400mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Metrogyl 400", brand:"Metrogyl 400", generic:"Metronidazole 400mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Fasigyn 500", brand:"Fasigyn 500", generic:"Tinidazole 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Bactrim DS", brand:"Bactrim DS", generic:"Cotrimoxazole DS", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Forcan 150", brand:"Forcan 150", generic:"Fluconazole 150mg", form:"Tab", dose:"1", unit:"tab", freq:"weekly", route:"Oral", food:"", dur:""},
+  {name:"Zocon 150", brand:"Zocon 150", generic:"Fluconazole 150mg", form:"Tab", dose:"1", unit:"tab", freq:"weekly", route:"Oral", food:"", dur:""},
+  {name:"Terbicip 250", brand:"Terbicip 250", generic:"Terbinafine 250mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Candid Cream", brand:"Candid Cream", generic:"Clotrimazole cream", form:"Cream", dose:"apply", unit:"", freq:"1-0-1", route:"Topical", food:"", dur:""},
+  {name:"Candid Mouth Paint", brand:"Candid Mouth Paint", generic:"Clotrimazole mouth paint", form:"Mouth paint", dose:"apply", unit:"", freq:"1-1-1", route:"Oral", food:"", dur:""},
+  {name:"Lulican Cream", brand:"Lulican Cream", generic:"Luliconazole cream", form:"Cream", dose:"apply", unit:"", freq:"1-0-0", route:"Topical", food:"", dur:""},
+  {name:"Acivir 400", brand:"Acivir 400", generic:"Acyclovir 400mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
+  {name:"Tamiflu 75", brand:"Tamiflu 75", generic:"Oseltamivir 75mg", form:"Cap", dose:"1", unit:"cap", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Zentel", brand:"Zentel", generic:"Albendazole 400mg", form:"Tab", dose:"1", unit:"tab", freq:"STAT", route:"Oral", food:"After food", dur:""},
+  {name:"Bandy Syrup", brand:"Bandy Syrup", generic:"Albendazole 400mg/10ml", form:"Syrup", dose:"10", unit:"ml", freq:"STAT", route:"Oral", food:"After food", dur:""},
+  {name:"Pan 40", brand:"Pan 40", generic:"Pantoprazole 40mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Pan-D", brand:"Pan-D", generic:"Pantoprazole 40mg + Domperidone 30mg", form:"Cap", dose:"1", unit:"cap", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Pantocid 40", brand:"Pantocid 40", generic:"Pantoprazole 40mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Omez 20", brand:"Omez 20", generic:"Omeprazole 20mg", form:"Cap", dose:"1", unit:"cap", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Nexpro 40", brand:"Nexpro 40", generic:"Esomeprazole 40mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Razo-D", brand:"Razo-D", generic:"Rabeprazole 20mg + Domperidone 30mg", form:"Cap", dose:"1", unit:"cap", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Rantac 150", brand:"Rantac 150", generic:"Ranitidine 150mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"Before food", dur:""},
+  {name:"Domstal 10", brand:"Domstal 10", generic:"Domperidone 10mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"Before food", dur:""},
+  {name:"Domstal Syrup", brand:"Domstal Syrup", generic:"Domperidone 5mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-1-1", route:"Oral", food:"Before food", dur:""},
+  {name:"Emeset 4", brand:"Emeset 4", generic:"Ondansetron 4mg", form:"Tab", dose:"1", unit:"tab", freq:"SOS", route:"Oral", food:"", dur:""},
+  {name:"Vomikind Syrup", brand:"Vomikind Syrup", generic:"Ondansetron 2mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"SOS", route:"Oral", food:"", dur:""},
+  {name:"Cyclopam", brand:"Cyclopam", generic:"Dicyclomine 20mg + Paracetamol 500mg", form:"Tab", dose:"1", unit:"tab", freq:"SOS", route:"Oral", food:"After food", dur:""},
+  {name:"Drotin-M", brand:"Drotin-M", generic:"Drotaverine 80mg + Mefenamic acid 250mg", form:"Tab", dose:"1", unit:"tab", freq:"SOS", route:"Oral", food:"After food", dur:""},
+  {name:"Sporlac DS", brand:"Sporlac DS", generic:"Probiotic (Lactobacillus)", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Econorm Sachet", brand:"Econorm Sachet", generic:"Saccharomyces boulardii", form:"Sachet", dose:"1", unit:"sachet", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Redotil 100", brand:"Redotil 100", generic:"Racecadotril 100mg", form:"Cap", dose:"1", unit:"cap", freq:"1-1-1", route:"Oral", food:"Before food", dur:""},
+  {name:"Electral Sachet", brand:"Electral Sachet", generic:"ORS", form:"Sachet", dose:"after each loose stool", unit:"", freq:"SOS", route:"Oral", food:"", dur:""},
+  {name:"Duphalac Syrup", brand:"Duphalac Syrup", generic:"Lactulose", form:"Syrup", dose:"15", unit:"ml", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Cremaffin", brand:"Cremaffin", generic:"Liquid paraffin + Milk of magnesia", form:"Syrup", dose:"15", unit:"ml", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Allegra 120", brand:"Allegra 120", generic:"Fexofenadine 120mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Allegra 180", brand:"Allegra 180", generic:"Fexofenadine 180mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Cetzine 10", brand:"Cetzine 10", generic:"Cetirizine 10mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Cetzine Syrup", brand:"Cetzine Syrup", generic:"Cetirizine 5mg/5ml", form:"Syrup", dose:"5", unit:"ml", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Xyzal 5", brand:"Xyzal 5", generic:"Levocetirizine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Levocet Syrup", brand:"Levocet Syrup", generic:"Levocetirizine 2.5mg/5ml", form:"Syrup", dose:"5", unit:"ml", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Montair-LC", brand:"Montair-LC", generic:"Montelukast 10mg + Levocetirizine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Montek-LC", brand:"Montek-LC", generic:"Montelukast 10mg + Levocetirizine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Montair 10", brand:"Montair 10", generic:"Montelukast 10mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Ascoril LS Syrup", brand:"Ascoril LS Syrup", generic:"Ambroxol 30mg + Levosalbutamol 1mg + Guaifenesin 50mg / 5ml", form:"Syrup", dose:"10", unit:"ml", freq:"1-1-1", route:"Oral", food:"", dur:""},
+  {name:"Grilinctus Syrup", brand:"Grilinctus Syrup", generic:"Cough syrup (antitussive)", form:"Syrup", dose:"10", unit:"ml", freq:"1-1-1", route:"Oral", food:"", dur:""},
+  {name:"Chericof Syrup", brand:"Chericof Syrup", generic:"Dextromethorphan cough syrup", form:"Syrup", dose:"10", unit:"ml", freq:"1-1-1", route:"Oral", food:"", dur:""},
+  {name:"Asthalin Syrup", brand:"Asthalin Syrup", generic:"Salbutamol 2mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-1-1", route:"Oral", food:"", dur:""},
+  {name:"Asthalin Inhaler", brand:"Asthalin Inhaler", generic:"Salbutamol 100mcg MDI", form:"Inhaler", dose:"2", unit:"puff", freq:"SOS", route:"Inhalation", food:"", dur:""},
+  {name:"Levolin Inhaler", brand:"Levolin Inhaler", generic:"Levosalbutamol MDI", form:"Inhaler", dose:"2", unit:"puff", freq:"SOS", route:"Inhalation", food:"", dur:""},
+  {name:"Foracort Inhaler", brand:"Foracort Inhaler", generic:"Budesonide 200mcg + Formoterol 6mcg", form:"Inhaler", dose:"2", unit:"puff", freq:"1-0-1", route:"Inhalation", food:"", dur:""},
+  {name:"Budecort Respules", brand:"Budecort Respules", generic:"Budesonide 0.5mg nebuliser", form:"Respule (neb)", dose:"1", unit:"respule", freq:"1-0-1", route:"Nebulised", food:"", dur:""},
+  {name:"Duolin Respules", brand:"Duolin Respules", generic:"Levosalbutamol 1.25mg + Ipratropium 500mcg", form:"Respule (neb)", dose:"1", unit:"respule", freq:"1-1-1", route:"Nebulised", food:"", dur:""},
+  {name:"Seroflo Inhaler", brand:"Seroflo Inhaler", generic:"Fluticasone 250mcg + Salmeterol 50mcg", form:"Inhaler", dose:"2", unit:"puff", freq:"1-0-1", route:"Inhalation", food:"", dur:""},
+  {name:"Otrivin Nasal Drops", brand:"Otrivin Nasal Drops", generic:"Xylometazoline 0.1% nasal", form:"Nasal drops", dose:"1", unit:"drops", freq:"1-0-1", route:"Nasal", food:"", dur:""},
+  {name:"Nasivion Drops", brand:"Nasivion Drops", generic:"Oxymetazoline nasal drops", form:"Nasal drops", dose:"1", unit:"drops", freq:"1-0-1", route:"Nasal", food:"", dur:""},
+  {name:"Nasonex Spray", brand:"Nasonex Spray", generic:"Mometasone nasal spray", form:"Nasal spray", dose:"1", unit:"spray", freq:"1-0-0", route:"Nasal", food:"", dur:""},
+  {name:"Telma 40", brand:"Telma 40", generic:"Telmisartan 40mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Telma-H", brand:"Telma-H", generic:"Telmisartan 40mg + Hydrochlorothiazide 12.5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Telma-AM", brand:"Telma-AM", generic:"Telmisartan 40mg + Amlodipine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Amlong 5", brand:"Amlong 5", generic:"Amlodipine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Stamlo 5", brand:"Stamlo 5", generic:"Amlodipine 5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Losar 50", brand:"Losar 50", generic:"Losartan 50mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Met-XL 50", brand:"Met-XL 50", generic:"Metoprolol XL 50mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Concor 5", brand:"Concor 5", generic:"Bisoprolol 5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Ecosprin-AV 75", brand:"Ecosprin-AV 75", generic:"Aspirin 75mg + Atorvastatin 10mg", form:"Cap", dose:"1", unit:"cap", freq:"0-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Clopilet 75", brand:"Clopilet 75", generic:"Clopidogrel 75mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"Atorva 10", brand:"Atorva 10", generic:"Atorvastatin 10mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Rosuvas 10", brand:"Rosuvas 10", generic:"Rosuvastatin 10mg", form:"Tab", dose:"1", unit:"tab", freq:"0-0-1", route:"Oral", food:"", dur:""},
+  {name:"Glycomet 500", brand:"Glycomet 500", generic:"Metformin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Glycomet SR 500", brand:"Glycomet SR 500", generic:"Metformin SR 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Amaryl 1", brand:"Amaryl 1", generic:"Glimepiride 1mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Amaryl-M 1", brand:"Amaryl-M 1", generic:"Glimepiride 1mg + Metformin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
+  {name:"Janumet 50/500", brand:"Janumet 50/500", generic:"Sitagliptin 50mg + Metformin 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Thyronorm 50", brand:"Thyronorm 50", generic:"Levothyroxine 50mcg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Empty stomach", dur:""},
+  {name:"Eltroxin 100", brand:"Eltroxin 100", generic:"Levothyroxine 100mcg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"Empty stomach", dur:""},
+  {name:"Wysolone 10", brand:"Wysolone 10", generic:"Prednisolone 10mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Omnacortil Syrup", brand:"Omnacortil Syrup", generic:"Prednisolone 5mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Defcort 6", brand:"Defcort 6", generic:"Deflazacort 6mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Medrol 4", brand:"Medrol 4", generic:"Methylprednisolone 4mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Shelcal 500", brand:"Shelcal 500", generic:"Calcium carbonate 500mg + Vitamin D3 250 IU", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Calcirol Sachet", brand:"Calcirol Sachet", generic:"Cholecalciferol 60000 IU", form:"Sachet", dose:"1", unit:"sachet", freq:"weekly", route:"Oral", food:"After food", dur:""},
+  {name:"Uprise-D3 60K", brand:"Uprise-D3 60K", generic:"Cholecalciferol 60000 IU", form:"Sachet", dose:"1", unit:"sachet", freq:"weekly", route:"Oral", food:"After food", dur:""},
+  {name:"Neurobion Forte", brand:"Neurobion Forte", generic:"Vitamin B-complex (B1 B6 B12)", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Becosules", brand:"Becosules", generic:"Vitamin B-complex + C", form:"Cap", dose:"1", unit:"cap", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Zincovit", brand:"Zincovit", generic:"Multivitamin + Zinc", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Zincovit Syrup", brand:"Zincovit Syrup", generic:"Multivitamin + Zinc syrup", form:"Syrup", dose:"5", unit:"ml", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Limcee 500", brand:"Limcee 500", generic:"Vitamin C 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Orofer-XT", brand:"Orofer-XT", generic:"Ferrous ascorbate 100mg + Folic acid 1.5mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Dexorange Syrup", brand:"Dexorange Syrup", generic:"Iron + Folic acid tonic", form:"Syrup", dose:"10", unit:"ml", freq:"1-0-0", route:"Oral", food:"After food", dur:""},
+  {name:"Meva-D3 Drops", brand:"Meva-D3 Drops", generic:"Cholecalciferol 400 IU drops", form:"Drops", dose:"1", unit:"ml", freq:"1-0-0", route:"Oral", food:"", dur:""},
+  {name:"T-Bact Ointment", brand:"T-Bact Ointment", generic:"Mupirocin ointment", form:"Ointment", dose:"apply", unit:"", freq:"1-1-1", route:"Topical", food:"", dur:""},
+  {name:"Soframycin Cream", brand:"Soframycin Cream", generic:"Framycetin cream", form:"Cream", dose:"apply", unit:"", freq:"1-0-1", route:"Topical", food:"", dur:""},
+  {name:"Betnovate Cream", brand:"Betnovate Cream", generic:"Betamethasone cream", form:"Cream", dose:"apply", unit:"", freq:"1-0-1", route:"Topical", food:"", dur:""},
+  {name:"Betnovate-N", brand:"Betnovate-N", generic:"Betamethasone 0.1% + Neomycin 0.5% cream", form:"Cream", dose:"apply", unit:"", freq:"1-0-1", route:"Topical", food:"", dur:""},
+  {name:"Moxicip Eye Drops", brand:"Moxicip Eye Drops", generic:"Moxifloxacin eye drops", form:"Eye drops", dose:"1", unit:"drops", freq:"1-1-1-1", route:"Both eyes", food:"", dur:""},
+  {name:"Ciplox Eye/Ear Drops", brand:"Ciplox Eye/Ear Drops", generic:"Ciprofloxacin drops", form:"Ear drops", dose:"2", unit:"drops", freq:"1-0-1", route:"Both ears", food:"", dur:""},
+  {name:"Refresh Tears", brand:"Refresh Tears", generic:"Carboxymethylcellulose eye drops", form:"Eye drops", dose:"1", unit:"drops", freq:"1-1-1-1", route:"Both eyes", food:"", dur:""},
+  {name:"Betadine Gargle", brand:"Betadine Gargle", generic:"Povidone-iodine gargle", form:"Gargle", dose:"gargle", unit:"", freq:"1-0-1", route:"Oral", food:"", dur:""},
+];
+function allMeds(){ return FORMULARY.concat(BRANDS, DB.get('customMeds',[])); }
+
+/* ---------------- state ---------------- */
+let rx=[];              // current medicine list
+
+/* ---------------- doctors ---------------- */
+function doctors(){ return DB.get('doctors',[]); }
+function activeDocId(){ return DB.get('activeDoc',null); }
+function activeDoc(){ const d=doctors().find(x=>x.id===activeDocId()); return d||doctors()[0]||null; }
+
+function seedDoctor(){
+  if(doctors().length===0){
+    const d={id:Date.now(), name:"", qual:"", spec:"", reg:"", council:"", clinic:"", addr:"", phone:"", extra:""};
+    DB.set('doctors',[d]); DB.set('activeDoc',d.id);
+  }
+}
+function applyOwnerProfiles(){}   /* no baked-in profiles in the shared version */
+function refreshDoctorUI(){
+  const sel=document.getElementById('doctorSelect');
+  const list=doctors();
+  sel.innerHTML=list.map(d=>`<option value="${d.id}">${esc(d.name||'Unnamed')}</option>`).join('');
+  const a=activeDoc(); if(a) sel.value=a.id;
+  document.getElementById('docSummary').innerHTML = a
+    ? `<b style="color:var(--ink)">${esc(a.name)}</b> ${esc(a.qual)} — ${esc(a.spec)}<br>${esc(a.clinic)} ${a.phone?('· '+esc(a.phone)):''}`
+    : 'No doctor set — click Edit to add one.';
+  if(typeof updatePreview==='function') updatePreview();
+}
+document.getElementById('doctorSelect').addEventListener('change',e=>{
+  DB.set('activeDoc', Number(e.target.value)); refreshDoctorUI();
+});
+
+/* doctor modal */
+function fillDocPicker(selId){
+  const p=document.getElementById('docPicker');
+  p.innerHTML = doctors().map(d=>`<option value="${d.id}">${esc(d.name||'Unnamed')}</option>`).join('')
+                + `<option value="__new">＋ New doctor…</option>`;
+  p.value = selId!=null ? selId : (activeDoc()? activeDoc().id : '__new');
+}
+function openDoctor(){ fillDocPicker(); loadDocToForm(); document.getElementById('docOverlay').classList.add('show'); initSigCanvas(); }
+function closeDoctor(){ document.getElementById('docOverlay').classList.remove('show'); }
+function loadDocToForm(){
+  const v=document.getElementById('docPicker').value;
+  if(v==='__new'){ ['dName','dQual','dSpec','dReg','dCouncil','dClinic','dAddr','dPhone','dExtra','dFooter'].forEach(i=>document.getElementById(i).value=''); setSig(''); return; }
+  const d=doctors().find(x=>x.id===Number(v)); if(!d) return;
+  document.getElementById('dName').value=d.name||'';
+  document.getElementById('dQual').value=d.qual||'';
+  document.getElementById('dSpec').value=d.spec||'';
+  document.getElementById('dReg').value=d.reg||'';
+  document.getElementById('dCouncil').value=d.council||'';
+  document.getElementById('dClinic').value=d.clinic||'';
+  document.getElementById('dAddr').value=d.addr||'';
+  document.getElementById('dPhone').value=d.phone||'';
+  document.getElementById('dExtra').value=d.extra||'';
+  document.getElementById('dFooter').value=d.footer||'';
+  setSig(d.sig||'');
+}
+function newDoctor(){ document.getElementById('docPicker').value='__new'; loadDocToForm(); document.getElementById('dName').focus(); }
+function saveDoctor(){
+  const cur=document.getElementById('docPicker').value;
+  const obj={
+    name:val('dName'),qual:val('dQual'),spec:val('dSpec'),reg:val('dReg'),council:val('dCouncil'),
+    clinic:val('dClinic'),addr:val('dAddr'),phone:val('dPhone'),extra:val('dExtra'),footer:val('dFooter'),
+    sig:getSig()
+  };
+  if(!obj.name){ alert('Please enter a doctor name.'); return; }
+  let list=doctors();
+  if(cur==='__new'){ obj.id=Date.now(); list.push(obj); DB.set('activeDoc',obj.id); }
+  else { const i=list.findIndex(x=>x.id===Number(cur)); obj.id=Number(cur); list[i]=obj; }
+  DB.set('doctors',list);
+  refreshDoctorUI(); fillDocPicker(obj.id);
+  flash('Doctor saved');
+}
+function deleteDoctor(){
+  const cur=document.getElementById('docPicker').value;
+  if(cur==='__new'){ return; }
+  if(!confirm('Delete this doctor profile?')) return;
+  let list=doctors().filter(x=>x.id!==Number(cur));
+  DB.set('doctors',list);
+  if(activeDocId()===Number(cur)) DB.set('activeDoc', list[0]?list[0].id:null);
+  seedDoctor(); refreshDoctorUI(); fillDocPicker();
+}
+
+/* ---------------- signature ---------------- */
+let sigData='';           // current signature dataURL in the form
+let sigDrew=false;        // did the user draw on canvas this session
+let sigCtx=null, sigInited=false;
+function setSig(data){
+  sigData=data||''; sigDrew=false;
+  const img=document.getElementById('sigPreview'), cv=document.getElementById('sigCanvas');
+  if(sigData){ img.src=sigData; img.style.display='block'; cv.style.display='none'; }
+  else { img.style.display='none'; cv.style.display='block'; if(sigCtx) sigCtx.clearRect(0,0,cv.width,cv.height); }
+}
+function getSig(){
+  if(sigDrew){ return document.getElementById('sigCanvas').toDataURL('image/png'); }
+  return sigData;
+}
+function clearSig(){   // switch to a blank drawing surface
+  sigData=''; sigDrew=false;
+  const img=document.getElementById('sigPreview'), cv=document.getElementById('sigCanvas');
+  img.style.display='none'; cv.style.display='block';
+  if(sigCtx) sigCtx.clearRect(0,0,cv.width,cv.height);
+}
+function uploadSig(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>setSig(r.result);
+  r.readAsDataURL(f); e.target.value='';
+}
+function initSigCanvas(){
+  const cv=document.getElementById('sigCanvas');
+  if(!sigInited){
+    sigCtx=cv.getContext('2d');
+    sigCtx.lineWidth=2.2; sigCtx.lineCap='round'; sigCtx.lineJoin='round'; sigCtx.strokeStyle='#0b2447';
+    let drawing=false;
+    const pos=ev=>{ const r=cv.getBoundingClientRect(); const t=ev.touches?ev.touches[0]:ev;
+      return {x:(t.clientX-r.left)*(cv.width/r.width), y:(t.clientY-r.top)*(cv.height/r.height)}; };
+    const start=ev=>{ drawing=true; sigDrew=true; const p=pos(ev); sigCtx.beginPath(); sigCtx.moveTo(p.x,p.y); ev.preventDefault(); };
+    const move =ev=>{ if(!drawing)return; const p=pos(ev); sigCtx.lineTo(p.x,p.y); sigCtx.stroke(); ev.preventDefault(); };
+    const end  =()=>{ drawing=false; };
+    cv.addEventListener('mousedown',start); cv.addEventListener('mousemove',move);
+    window.addEventListener('mouseup',end);
+    cv.addEventListener('touchstart',start,{passive:false}); cv.addEventListener('touchmove',move,{passive:false});
+    cv.addEventListener('touchend',end);
+    sigInited=true;
+  }
+}
+
+/* ---------------- medicine finder (type brand or generic) ---------------- */
+function refreshMedPickers(){
+  const gs=document.getElementById('genSide');
+  if(gs) gs.innerHTML='<option value="">Generic ▾</option>'+FORMULARY.map(m=>`<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+}
+function searchText(m){ return ((m.name||'')+' '+(m.generic||'')).toLowerCase(); }
+const mSearch=document.getElementById('medSearch');
+const acList=document.getElementById('acList');
+let acItems=[], acIdx=-1;
+mSearch.addEventListener('input',()=>renderAC(mSearch.value));
+mSearch.addEventListener('focus',()=>{ if(mSearch.value) renderAC(mSearch.value); });
+mSearch.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ if(acIdx>=0&&acItems[acIdx]) pickAC(acItems[acIdx]); else if(mSearch.value.trim()) useTyped(); e.preventDefault(); return; }
+  if(!acItems.length) return;
+  if(e.key==='ArrowDown'){acIdx=Math.min(acIdx+1,acItems.length-1);paintAC();e.preventDefault();}
+  else if(e.key==='ArrowUp'){acIdx=Math.max(acIdx-1,0);paintAC();e.preventDefault();}
+  else if(e.key==='Escape'){ hideAC(); }
+});
+document.addEventListener('click',e=>{ if(!e.target.closest('.ac')) hideAC(); });
+function renderAC(q){
+  q=q.trim().toLowerCase(); if(!q){ hideAC(); return; }
+  acItems=allMeds().filter(m=>searchText(m).includes(q)).slice(0,15); acIdx=-1;
+  if(!acItems.length){ acList.innerHTML=`<div class="ac-item"><div class="ac-pick" onclick="useTyped()"><b>Use “${esc(mSearch.value)}”</b><small>add as a new medicine</small></div></div>`; acList.style.display='block'; return; }
+  paintAC(); acList.style.display='block';
+}
+function paintAC(){
+  acList.innerHTML=acItems.map((m,i)=>{
+    const isBrand=!!m.brand, label=isBrand?m.brand:(m.name||m.generic||'');
+    const sub=isBrand?('brand · '+(m.generic||'')):(m.generic&&m.generic!==m.name?m.generic:'generic');
+    return `<div class="ac-item ${i===acIdx?'active':''}"><div class="ac-pick" onclick='pickACidx(${i})'><b>${esc(label)}</b><small>${esc(sub)}</small></div></div>`;
+  }).join('')
+    + `<div class="ac-item" style="background:#f3ecd9"><div class="ac-pick" onclick="useTyped()"><b>＋ Use “${esc(mSearch.value)}”</b><small>add as a new medicine</small></div></div>`;
+}
+function pickACidx(i){ pickAC(acItems[i]); }
+function pickAC(m){ mSearch.value=''; hideAC(); fillFromMed(m); }
+function useTyped(){ const t=mSearch.value.trim(); mSearch.value=''; hideAC(); clearMedForm(); document.getElementById('mBrand').value=t; updateSig(); updatePreview(); document.getElementById('mGeneric').focus(); }
+function hideAC(){ acList.style.display='none'; acItems=[]; acIdx=-1; }
+function setField(id, sel){
+  if(sel.selectedIndex>0){ const opt=sel.options[sel.selectedIndex]; document.getElementById(id).value = opt.value || opt.text; }
+  sel.selectedIndex=0;
+  updateSig(); updatePreview(); if(id==='mGeneric') tryAutoDose();
+}
+function setDosage(v){ document.getElementById('mDosage').value=v; updateSig(); updatePreview(); }
+/* expand dose into the frequency pattern.
+   syrup 4.5 ml + 1-0-1 -> "4.5 ml - 0 - 4.5 ml"; tablet 1 + 1-0-1 -> "1 - 0 - 1" (no unit) */
+function expandSig(dose, unit, freq){
+  const solid = /^(tab|cap|tablet|capsule)$/i.test(unit||'');
+  const amt = dose ? (dose + (unit && !solid ? ' '+unit : '')) : '';
+  freq = (freq||'').trim();
+  if(!freq) return amt;
+  if(freq.indexOf('-')>=0 && /^[0-9½/.\-]+$/.test(freq.replace(/\s/g,''))){
+    if(!amt) return freq;
+    return freq.split('-').map(s=>{ s=s.trim(); return (s===''||s==='0')?'0':amt; }).join(' - ');
+  }
+  return amt ? (amt+'  '+freq) : freq;   // SOS / weekly / textual
+}
+function updateSig(){
+  const el=document.getElementById('sigLine'); if(!el) return;
+  const s=expandSig(val('mDose'),val('mUnit'),val('mDosage'));
+  el.textContent = s ? ('Sig: '+s) : '';
+}
+/* map a formulary frequency to a morning-noon-night pattern */
+function freqPattern(freq){
+  const abbr=(freq||'').split(' ')[0];
+  const slots={OD:'1-0-0',BD:'1-0-1',TDS:'1-1-1',QID:'1-1-1-1',HS:'0-0-1'};
+  if(slots[abbr]) return slots[abbr];
+  if(/weekly/i.test(freq||'')) return 'weekly';
+  if(abbr==='SOS'||abbr==='STAT') return abbr;
+  return '';
+}
+/* parse a formulary name/dose into formulation, route, dose amount and unit */
+function parseForm(name){
+  const n=(name||'').toLowerCase();
+  if(/susp|suspension/.test(n)) return 'Suspension';
+  if(/syrup|syp\b/.test(n)) return 'Syrup';
+  if(/nasal spray/.test(n)) return 'Nasal spray';
+  if(/nasal drops/.test(n)) return 'Nasal drops';
+  if(/eye drops/.test(n)) return 'Eye drops';
+  if(/ear drops/.test(n)) return 'Ear drops';
+  if(/inhaler|mdi|rotacap/.test(n)) return 'Inhaler';
+  if(/respule|nebul/.test(n)) return 'Respule (neb)';
+  if(/drops?\b/.test(n)) return 'Drops';
+  if(/ointment/.test(n)) return 'Ointment';
+  if(/cream/.test(n)) return 'Cream';
+  if(/lotion/.test(n)) return 'Lotion';
+  if(/\bgel\b/.test(n)) return 'Gel';
+  if(/sachet/.test(n)) return 'Sachet';
+  if(/pessary/.test(n)) return 'Pessary';
+  if(/mouth paint/.test(n)) return 'Mouth paint';
+  if(/gargle|mouthwash/.test(n)) return 'Gargle';
+  if(/\bcap\b|capsule/.test(n)) return 'Cap';
+  if(/\btab\b|tablet/.test(n)) return 'Tab';
+  return '';
+}
+function routeFor(form){
+  const m={ 'Cream':'Topical','Ointment':'Topical','Gel':'Topical','Lotion':'Topical',
+    'Inhaler':'Inhalation','Respule (neb)':'Nebulisation','Nasal spray':'Nasal','Nasal drops':'Nasal',
+    'Eye drops':'Ophthalmic (eye)','Ear drops':'Otic (ear)','Pessary':'Vaginal','Mouth paint':'Oral','Gargle':'Oral' };
+  return m[form]||'Oral';
+}
+function parseDoseUnit(doseStr){
+  const s=(doseStr||'').trim();
+  if(!s || /as per weight/i.test(s)) return {dose:'',unit:''};
+  let mm=s.match(/([\d.]+)\s*ml/i); if(mm) return {dose:mm[1],unit:'ml'};
+  if(/½|1\/2/.test(s)) return {dose:'½',unit:'tab'};
+  mm=s.match(/([\d.]+)\s*(tab|cap|puff|spray|drop|sachet|respule|pessary)/i);
+  if(mm){ let u=mm[2].toLowerCase(); if(u==='drop')u='drops'; return {dose:mm[1],unit:u}; }
+  if(/apply locally/i.test(s)) return {dose:'apply',unit:''};
+  if(/gargle/i.test(s)) return {dose:'gargle',unit:''};
+  return {dose:s,unit:''};
+}
+function fillFromMed(m){
+  clearMedForm();
+  if(m.generic!==undefined || m.brand!==undefined){   // rich custom med — restore fields
+    setSel('mForm',m.form); document.getElementById('mBrand').value=m.brand||'';
+    document.getElementById('mGeneric').value=m.generic||''; document.getElementById('mDose').value=m.dose||'';
+    setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.freq||''; setSel('mRoute',m.route);
+    document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food);
+  } else {                                             // formulary entry (generic name based)
+    const form=parseForm(m.name); const du=parseDoseUnit(m.dose);
+    setSel('mForm',form); document.getElementById('mGeneric').value=m.name;
+    document.getElementById('mDose').value=du.dose; setSel('mUnit',du.unit);
+    document.getElementById('mDosage').value=freqPattern(m.freq)||m.freq||'';
+    setSel('mRoute',routeFor(form)); document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.when);
+  }
+  applyDrugDefaults();
+  updateSig(); tryAutoDose(); updatePreview();
+  document.getElementById('mBrand').focus();
+}
+/* sensible defaults for certain drugs */
+function applyDrugDefaults(){
+  const g=(val('mGeneric')+' '+val('mBrand')).toLowerCase();
+  if(g.includes('paracetamol')){
+    document.getElementById('mDosage').value='6 Hourly';
+    setSel('mRoute','Oral');
+    if(!val('mNote')) document.getElementById('mNote').value='If temp > 100.4 F';
+  }
+}
+/* readable frequency + dose/timing cell */
+function freqText(freq){
+  const map={'1-0-0':'Once daily','1-0-1':'2 Times daily','1-1-1':'3 Times daily','1-1-1-1':'4 Times daily','0-0-1':'At night'};
+  const f=(freq||'').trim();
+  if(map[f]) return map[f];
+  if(f==='SOS') return 'When needed';
+  if(f==='STAT') return 'Stat (single dose)';
+  if(/weekly/i.test(f)) return 'Once weekly';
+  return f;
+}
+function isPattern(freq){ const f=(freq||'').replace(/\s/g,''); return f.indexOf('-')>=0 && /^[0-9½/.\-]+$/.test(f); }
+function doseTiming(m){
+  const amtFull = m.dose ? (m.dose + (m.unit? ' '+m.unit : '')) : '';
+  const parts=[amtFull, m.route, freqText(m.dosage)].filter(Boolean);
+  if(m.food) parts.push(m.food);
+  const readable = parts.join(' ');
+  if(isPattern(m.dosage)){
+    return { top: expandSig(m.dose,m.unit,m.dosage), sub: readable?('('+readable+')'):'' };
+  }
+  return { top: readable, sub:'' };
+}
+
+/* pediatric auto-dose (≤ 30 kg) */
+function pedsDoseFor(generic){
+  const g=(generic||'').toLowerCase();
+  const map=[
+    ['paracetamol',{mgkg:15,max:750}],['ibuprofen',{mgkg:10,max:400}],
+    ['clavulanate',{mgkg:22.5,max:625}],['amoxicillin',{mgkg:20,max:500}],
+    ['azithromycin',{mgkg:10,max:500}],['cefixime',{mgkg:4,max:200}],['cefpodoxime',{mgkg:5,max:200}],
+    ['cephalexin',{mgkg:12.5,max:500}],['metronidazole',{mgkg:7.5,max:400}],
+    ['ondansetron',{mgkg:0.15,max:4}],['domperidone',{mgkg:0.3,max:10}],
+    ['salbutamol',{mgkg:0.1,max:4}],['prednisolone',{mgkg:1,max:40}]
+  ];
+  let hit=null; for(const kv of map){ if(g.includes(kv[0])){ hit=kv[1]; break; } }
+  if(!hit) return null;
+  let conc=null, mm=g.match(/([\d.]+)\s*mg\s*\/\s*5\s*ml/); if(mm) conc=parseFloat(mm[1]);
+  if(!conc){ mm=g.match(/([\d.]+)\s*mg\s*\/\s*ml/); if(mm) conc=parseFloat(mm[1])*5; }
+  return {mgkg:hit.mgkg,max:hit.max,conc:conc};
+}
+function tryAutoDose(){
+  const hint=document.getElementById('autoDoseHint'); if(hint) hint.textContent='';
+  const w=parseFloat(val('pWeight')), generic=val('mGeneric');
+  if(!w || !generic) return;
+  if(w>30){ if(hint) hint.textContent='Weight > 30 kg — enter the dose manually.'; return; }
+  const dd=pedsDoseFor(generic); if(!dd || !dd.conc) return;
+  let mg=Math.round(w*dd.mgkg*10)/10; if(dd.max && mg>dd.max) mg=dd.max;
+  const ml=Math.round((mg/(dd.conc/5))*10)/10;
+  document.getElementById('mDose').value=ml; document.getElementById('mUnit').value='ml';
+  if(hint) hint.textContent='Auto dose for '+w+' kg: '+mg+' mg ≈ '+ml+' ml — verify.';
+  updateSig(); updatePreview();
+}
+
+/* ---------------- favorites (saved prescription sets) ---------------- */
+function refreshFavorites(){
+  const sel=document.getElementById('favLoad'); if(!sel) return;
+  const f=DB.get('favorites',[]);
+  sel.innerHTML='<option value="">📋 Load a template…</option>'+f.map((x,i)=>`<option value="${i}">${esc(x.name)} (${x.rx.length})</option>`).join('');
+}
+function saveFavorite(){
+  if(!rx.length){ flash('Add medicines first'); return; }
+  const name=prompt('Name this template (e.g. URTI, Gastroenteritis):'); if(!name) return;
+  const f=DB.get('favorites',[]); f.push({name:name.trim(), rx:JSON.parse(JSON.stringify(rx)), advice:val('advice')});
+  DB.set('favorites',f); refreshFavorites(); flash('Favorite saved');
+}
+function loadFavorite(){
+  const sel=document.getElementById('favLoad'); const i=sel.value; sel.selectedIndex=0;
+  if(i==='') return; const f=DB.get('favorites',[])[+i]; if(!f) return;
+  f.rx.forEach(m=>rx.push(JSON.parse(JSON.stringify(m))));
+  if(!val('advice') && f.advice) document.getElementById('advice').value=f.advice;
+  renderRx(); flash('Loaded: '+f.name);
+}
+function deleteFavorite(){
+  const f=DB.get('favorites',[]); if(!f.length){ flash('No favorites saved'); return; }
+  const n=prompt('Delete which favorite? Enter its number:\n'+f.map((x,i)=>(i+1)+'. '+x.name).join('\n')); if(!n) return;
+  const idx=parseInt(n,10)-1; if(idx>=0 && idx<f.length){ const nm=f[idx].name; f.splice(idx,1); DB.set('favorites',f); refreshFavorites(); flash('Deleted '+nm); }
+}
+
+/* ---------------- rx list ---------------- */
+function medDisplayName(m){ return [m.form,(m.brand||m.generic||'')].filter(Boolean).join(' ').trim(); }
+function addMed(){
+  let brand=val('mBrand'), generic=val('mGeneric');
+  const item={form:val('mForm'),brand:brand,generic:generic,dose:val('mDose'),unit:val('mUnit'),
+              dosage:val('mDosage'),route:val('mRoute'),food:val('mFood'),note:val('mNote'),dur:val('mDur')};
+  if(!brand && !generic && !item.dose && !item.dosage && !item.dur && !item.note){
+    document.getElementById('mBrand').focus(); return;
+  }
+  rx.push(item);
+  // remember a typed brand so it appears in the Brand picker next time
+  const key=(brand||generic);
+  if(key && !allMeds().some(m=>m.name.toLowerCase()===key.toLowerCase())){
+    const cm=DB.get('customMeds',[]);
+    cm.push({name:key,form:item.form,brand:item.brand,generic:item.generic,dose:item.dose,unit:item.unit,freq:item.dosage,route:item.route,food:item.food,dur:item.dur});
+    DB.set('customMeds',cm);
+  }
+  renderRx(); clearMedForm();
+}
+function renderRx(){
+  const el=document.getElementById('rxList');
+  if(!rx.length){ el.innerHTML='<div class="empty">No medicines added yet.</div>'; updatePreview(); return; }
+  el.innerHTML=rx.map((m,i)=>`
+    <div class="rx-item">
+      <div class="rx-num">${i+1}</div>
+      <div class="rx-reorder">
+        <button class="rx-move" title="Move up" onclick="moveMed(${i},-1)" ${i===0?'disabled':''}>▲</button>
+        <button class="rx-move" title="Move down" onclick="moveMed(${i},1)" ${i===rx.length-1?'disabled':''}>▼</button>
+      </div>
+      <div class="rx-body">
+        <div class="nm">${esc(medDisplayName(m)||'(unnamed)')}</div>
+        <div class="sub">${[m.brand&&m.generic?('('+m.generic+')'):'', expandSig(m.dose,m.unit,m.dosage), m.route, m.dur, m.food, m.note].filter(Boolean).map(esc).join(' · ')}</div>
+      </div>
+      <button class="rx-del" style="background:#efe7d3;color:var(--blue);margin-right:6px" onclick="editMed(${i})">Edit</button>
+      <button class="rx-del" onclick="delMed(${i})">Remove</button>
+    </div>`).join('');
+  updatePreview();
+}
+function moveMed(i,dir){
+  const j=i+dir; if(j<0||j>=rx.length) return;
+  [rx[i],rx[j]]=[rx[j],rx[i]]; renderRx();
+}
+function editMed(i){
+  const m=rx[i]; if(!m) return;
+  setSel('mForm',m.form); document.getElementById('mBrand').value=m.brand||'';
+  document.getElementById('mGeneric').value=m.generic||''; document.getElementById('mDose').value=m.dose||'';
+  setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.dosage||''; setSel('mRoute',m.route);
+  document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food); document.getElementById('mNote').value=m.note||'';
+  rx.splice(i,1); renderRx(); updateSig();
+  document.getElementById('mBrand').scrollIntoView({behavior:'smooth',block:'center'});
+  flash('Edit fields, then press Add');
+}
+function delMed(i){ rx.splice(i,1); renderRx(); }
+function clearMedForm(){
+  ['mBrand','mGeneric','mDose','mDosage','mDur','mNote'].forEach(i=>document.getElementById(i).value='');
+  setSel('mForm',''); setSel('mUnit',''); setSel('mRoute',''); setSel('mFood',''); updateSig();
+}
+
+/* ---------------- save / history ---------------- */
+let currentSerial=null;
+function nextSerial(){ const c=DB.get('rxCounter',0)+1; DB.set('rxCounter',c); return c; }
+function ensureSerial(){ if(!currentSerial) currentSerial=nextSerial(); return currentSerial; }
+function fmtSerial(n){ return 'Rx-'+String(n).padStart(4,'0'); }
+
+function saveRx(){
+  if(!val('pName')){ alert('Enter patient name before saving.'); return; }
+  ensureSerial();
+  const rec={
+    id:Date.now(), serial:currentSerial, doc:activeDoc(), date:val('pDate'),
+    patient:{salut:val('pSalut'),name:val('pName'),age:val('pAge'),ageUnit:val('pAgeUnit'),sex:val('pSex'),weight:val('pWeight'),temp:val('pTemp'),tempUnit:val('pTempUnit'),
+             allergy:val('pAllergy'),complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')},
+    rx:JSON.parse(JSON.stringify(rx)), advice:val('advice')
+  };
+  const h=DB.get('history',[]); const ix=h.findIndex(x=>x.serial===currentSerial);
+  if(ix>=0) h[ix]=rec; else h.unshift(rec);        // update if re-saving the same Rx
+  DB.set('history',h.slice(0,500));
+  renderHistory(); flash('Saved as '+fmtSerial(currentSerial));
+}
+function renderHistory(){
+  let h=DB.get('history',[]); const el=document.getElementById('histList');
+  const q=(document.getElementById('histSearch')?.value||'').trim().toLowerCase();
+  if(q){ h=h.filter(r=>[r.patient.name,r.patient.dx,r.date,r.doc&&r.doc.name,r.serial&&fmtSerial(r.serial)]
+        .filter(Boolean).join(' ').toLowerCase().includes(q)); }
+  if(!h.length){ el.innerHTML='<div class="empty">'+(q?'No matches.':'Nothing saved yet.')+'</div>'; return; }
+  el.innerHTML=h.map(r=>`
+    <div class="hist-item">
+      <div>
+        <div class="who">${esc(r.patient.name)} <span class="tag">${r.rx.length} med${r.rx.length>1?'s':''}</span></div>
+        <div class="meta">${r.serial?esc(fmtSerial(r.serial))+' · ':''}${esc(fmtDate(r.date)||'')} · ${esc(r.patient.dx||'')} · ${esc(r.doc?r.doc.name:'')}</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost btn-sm" onclick="loadHist(${r.id})">Open</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="delHist(${r.id})">✕</button>
+      </div>
+    </div>`).join('');
+}
+function loadHist(id){
+  const r=DB.get('history',[]).find(x=>x.id===id); if(!r) return;
+  currentSerial=r.serial||null;
+  setSel('pSalut',r.patient.salut); document.getElementById('pName').value=r.patient.name||'';
+  document.getElementById('pAge').value=r.patient.age||''; setSel('pAgeUnit',r.patient.ageUnit||'years');
+  setSel('pSex',r.patient.sex); document.getElementById('pWeight').value=r.patient.weight||'';
+  document.getElementById('pTemp').value=r.patient.temp||'';
+  setSel('pTempUnit',r.patient.tempUnit||'°F');
+  document.getElementById('pAllergy').value=r.patient.allergy||'';
+  document.getElementById('pComplaints').value=r.patient.complaints||'';
+  document.getElementById('pHistory').value=r.patient.history||'';
+  document.getElementById('pDx').value=r.patient.dx||'';
+  document.getElementById('pReview').value=r.patient.review||'';
+  document.getElementById('pDate').value=r.date||'';
+  document.getElementById('pFollow').value=r.patient.follow||'';
+  document.getElementById('advice').value=r.advice||'';
+  rx=JSON.parse(JSON.stringify(r.rx)); renderRx();
+  if(r.doc){ DB.set('activeDoc',r.doc.id); refreshDoctorUI(); }
+  window.scrollTo({top:0,behavior:'smooth'});
+  flash('Loaded '+(r.serial?fmtSerial(r.serial):'')+' — edit or reprint');
+}
+function delHist(id){ if(!confirm('Delete this saved prescription?'))return; DB.set('history',DB.get('history',[]).filter(x=>x.id!==id)); renderHistory(); }
+
+/* ---------------- new / clear ---------------- */
+function newRx(){
+  if(rx.length && !confirm('Clear the current prescription?')) return;
+  ['pName','pAge','pWeight','pTemp','pAllergy','pComplaints','pHistory','pDx','pReview','pFollow','advice'].forEach(i=>document.getElementById(i).value='');
+  setSel('pSex',''); setSel('pTempUnit','°F'); setSel('pSalut',''); setSel('pAgeUnit','years'); currentSerial=null; rx=[]; renderRx(); clearMedForm(); todayDate();
+}
+
+/* ---------------- backup / restore ---------------- */
+const BACKUP_KEYS=['doctors','activeDoc','history','customMeds','rxCounter','favorites'];
+function backupData(){
+  const data={_app:'rx-prescription', _version:1, _date:new Date().toISOString(), store:{}};
+  BACKUP_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!=null) data.store[k]=v; });
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='rx-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  flash('Backup downloaded');
+}
+function restoreData(e){
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(!data.store) throw 0;
+      if(!confirm('Restore will replace all current data on this device with the backup. Continue?')){ e.target.value=''; return; }
+      BACKUP_KEYS.forEach(k=>{ if(data.store[k]!=null) localStorage.setItem(k,data.store[k]); });
+      alert('Restored. The app will now reload.');
+      location.reload();
+    }catch(err){ alert('That file is not a valid backup.'); }
+    e.target.value='';
+  };
+  r.readAsText(f);
+}
+
+/* ---------------- pediatric dose calculator ----------------
+   mgkg = typical mg per kg PER DOSE; conc = mg per 5 ml; freq = M-N-N pattern.
+   These are common references only — the doctor verifies every dose. */
+const PEDS_DRUGS=[
+  {id:'para',   name:'Paracetamol syrup 250mg/5ml',   mgkg:15,  conc:250, freq:'1-1-1', max:750},
+  {id:'ibu',    name:'Ibuprofen syrup 100mg/5ml',     mgkg:10,  conc:100, freq:'1-1-1', max:400},
+  {id:'amox125',name:'Amoxicillin susp 125mg/5ml',    mgkg:20,  conc:125, freq:'1-0-1', max:500},
+  {id:'amox250',name:'Amoxicillin susp 250mg/5ml',    mgkg:20,  conc:250, freq:'1-0-1', max:500},
+  {id:'azi',    name:'Azithromycin susp 200mg/5ml',   mgkg:10,  conc:200, freq:'1-0-0', max:500},
+  {id:'cefix',  name:'Cefixime susp 100mg/5ml',       mgkg:4,   conc:100, freq:'1-0-1', max:200},
+  {id:'cefpod', name:'Cefpodoxime susp 50mg/5ml',     mgkg:5,   conc:50,  freq:'1-0-1', max:200},
+  {id:'ceph',   name:'Cephalexin susp 125mg/5ml',     mgkg:12.5,conc:125, freq:'1-1-1', max:500},
+  {id:'metro',  name:'Metronidazole susp 100mg/5ml',  mgkg:7.5, conc:100, freq:'1-1-1', max:400},
+  {id:'ond',    name:'Ondansetron syrup 2mg/5ml',     mgkg:0.15,conc:2,   freq:'SOS',   max:4},
+  {id:'domp',   name:'Domperidone susp 5mg/5ml',      mgkg:0.3, conc:5,   freq:'1-1-1', max:10},
+  {id:'salb',   name:'Salbutamol syrup 2mg/5ml',      mgkg:0.1, conc:2,   freq:'1-1-1', max:4},
+  {id:'pred',   name:'Prednisolone syrup 5mg/5ml',    mgkg:1,   conc:5,   freq:'1-0-0', max:40},
+  {id:'custom', name:'Custom (enter mg/kg yourself)', mgkg:null,conc:null,freq:''}
+];
+function toggleCalc(){
+  const sel=document.getElementById('cDrug');
+  if(sel.options.length<=1){ PEDS_DRUGS.forEach(dg=>{ const o=document.createElement('option'); o.value=dg.id; o.textContent=dg.name; sel.appendChild(o); }); }
+  const p=document.getElementById('calcPanel'); const show=p.style.display==='none';
+  p.style.display=show?'block':'none';
+  if(show){ document.getElementById('cWt').value=val('pWeight')||''; recalc(); }
+}
+function curDrug(){ return PEDS_DRUGS.find(d=>d.id===document.getElementById('cDrug').value)||null; }
+function onDrugSelect(){
+  const dg=curDrug();
+  if(dg && dg.id!=='custom'){ document.getElementById('cMgkg').value=dg.mgkg; document.getElementById('cConc').value=dg.conc; }
+  recalc();
+}
+function recalc(){
+  const wt=parseFloat(document.getElementById('cWt').value);
+  const mgkg=parseFloat(document.getElementById('cMgkg').value);
+  const conc=parseFloat(document.getElementById('cConc').value);
+  const dg=curDrug();
+  const out=document.getElementById('calcOut');
+  if(!wt||!mgkg){ out.textContent='Choose a drug and enter weight.'; return; }
+  let mg=Math.round(wt*mgkg*10)/10, capped='';
+  if(dg && dg.max && mg>dg.max){ mg=dg.max; capped=' (capped at adult max)'; }
+  let s='= '+mg+' mg per dose'+capped;
+  if(conc){ const ml=Math.round((mg/(conc/5))*10)/10; s+='  ≈  '+ml+' ml'; }
+  if(dg && dg.freq){ s+='   ['+dg.freq+']'; }
+  out.textContent=s;
+}
+function addCalcToRx(){
+  const wt=parseFloat(document.getElementById('cWt').value);
+  const mgkg=parseFloat(document.getElementById('cMgkg').value);
+  const conc=parseFloat(document.getElementById('cConc').value);
+  const dg=curDrug();
+  if(!wt||!mgkg||!conc){ flash('Enter drug, weight & strength first'); return; }
+  let mg=Math.round(wt*mgkg*10)/10; if(dg&&dg.max&&mg>dg.max) mg=dg.max;
+  const ml=Math.round((mg/(conc/5))*10)/10;
+  clearMedForm();
+  if(dg && dg.id!=='custom'){ document.getElementById('mGeneric').value=dg.name; setSel('mForm',parseForm(dg.name)); }
+  document.getElementById('mDose').value=ml; setSel('mUnit','ml');
+  if(dg && dg.freq) document.getElementById('mDosage').value=dg.freq;
+  setSel('mRoute','Oral');
+  document.getElementById('mNote').value=(mg+' mg/dose, wt '+wt+' kg');
+  addMed();
+  flash('Added '+ml+' ml — verify the dose');
+}
+
+/* ---------------- prescription sheet (shared by preview + print) ---------------- */
+function buildSheetHTML(serialText){
+  const d=activeDoc();
+  const p={salut:val('pSalut'),name:val('pName'),age:val('pAge'),ageUnit:val('pAgeUnit'),sex:val('pSex'),weight:val('pWeight'),temp:val('pTemp'),tempUnit:val('pTempUnit'),
+           allergy:val('pAllergy'),complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')};
+  const fullName=[p.salut,p.name].filter(Boolean).join(' ');
+  const ageText=p.age?(p.age+' '+(p.ageUnit||'years')):'';
+  const rows=rx.map((m,i)=>{
+    const dt=doseTiming(m);
+    return `<tr>
+      <td>${i+1}</td>
+      <td><b>${esc(medDisplayName(m))}</b>${m.brand&&m.generic?('<br><span class="p-sub">('+esc(m.generic)+')</span>'):''}</td>
+      <td><span class="p-dose">${esc(dt.top)}</span>${dt.sub?('<br><span class="p-sub">'+esc(dt.sub)+'</span>'):''}${m.note?('<br><span class="p-sub">'+esc(m.note)+'</span>'):''}</td>
+      <td>${esc(m.dur||'')}</td>
+    </tr>`;}).join('');
+  const ptLine=[
+    fullName?`<span><b>Name:</b> ${esc(fullName)}</span>`:'',
+    ageText?`<span><b>Age:</b> ${esc(ageText)}</span>`:'',
+    p.sex?`<span><b>Sex:</b> ${esc(p.sex)}</span>`:'',
+    p.weight?`<span><b>Wt:</b> ${esc(p.weight)} kg</span>`:'',
+    p.temp?`<span><b>Temp:</b> ${esc(p.temp)}${esc(p.tempUnit||'°F')}</span>`:'',
+    `<span><b>Date:</b> ${esc(fmtDate(val('pDate'))||fmtDate(new Date().toISOString().slice(0,10)))}</span>`
+  ].filter(Boolean).join('');
+  const line=(lbl,v)=> v?`<div class="p-line"><b>${lbl}:</b> ${esc(v)}</div>`:'';
+  return `
+    <div class="p-head">
+      <div class="p-doc">
+        <h1>${esc(d?d.name:'')||'<span style=\"color:#bbb\">Doctor name</span>'}</h1>
+        ${d&&(d.qual||d.spec)?`<div class="q">${esc(d.qual||'')}${d.qual&&d.spec?' · ':''}${esc(d.spec||'')}</div>`:''}
+        ${d&&d.clinic?`<div class="clinic"><b>${esc(d.clinic)}</b></div>`:''}
+        ${d&&d.addr?`<div class="clinic">${esc(d.addr)}</div>`:''}
+      </div>
+      <div class="p-reg">
+        ${d&&d.phone?('☎ '+esc(d.phone)):''}
+        ${d&&d.phone&&d.extra?'<br>':''}${d&&d.extra?esc(d.extra):''}
+      </div>
+    </div>
+    <div class="p-pt">${ptLine}</div>
+    ${line('Allergies', p.allergy||'No known allergies')}
+    ${line('Complaints',p.complaints)}
+    ${line('Past history',p.history)}
+    ${line('Diagnosis',p.dx)}
+    <div class="p-rxsym">℞</div>
+    <table class="p-tbl">
+      <thead><tr><th>#</th><th>Drug</th><th>Dose / Timing</th><th>Days</th></tr></thead>
+      <tbody>${rows||`<tr><td colspan="4" style="color:#bbb">No medicines yet</td></tr>`}</tbody>
+    </table>
+    ${line('Advice',val('advice'))}
+    ${line('Review after',p.review)}
+    ${line('Follow-up',fmtDate(p.follow))}
+    <div class="p-sign">
+      ${d&&d.sig?`<img src="${d.sig}" alt="signature">`:''}
+      <div class="p-signname">${esc(d?d.name:'')}</div>
+      ${d&&d.reg?`<div class="p-reg2">${esc(d.council?d.council+' ':'')}Reg No : ${esc(d.reg)}</div>`:''}
+    </div>
+    ${d&&d.footer?`<div class="p-foot">${esc(d.footer)}</div>`:''}
+  `;
+}
+function updatePreview(){
+  const el=document.getElementById('rxPaper'); if(!el) return;
+  el.innerHTML=buildSheetHTML(currentSerial?fmtSerial(currentSerial):'Rx (new)');
+}
+function togglePreview(){
+  document.querySelector('.col-preview').classList.toggle('show');
+  updatePreview();
+}
+/* ---------------- print ---------------- */
+function printRx(){
+  if(!val('pName')){ if(!confirm('No patient name entered. Print anyway?')) return; }
+  ensureSerial();
+  const area=document.getElementById('print-area');
+  area.innerHTML=buildSheetHTML(fmtSerial(currentSerial));
+  updatePreview();
+  // wait for the signature image to finish loading, else it prints blank
+  const imgs=[...area.querySelectorAll('img')];
+  const ready=Promise.all(imgs.map(im=> (im.complete && im.naturalWidth)
+      ? Promise.resolve()
+      : new Promise(res=>{ im.onload=res; im.onerror=res; })
+  ));
+  Promise.race([ready, new Promise(res=>setTimeout(res,1500))]).then(()=>{ setTimeout(()=>window.print(), 60); });
+}
+
+/* ---------------- helpers ---------------- */
+function val(id){return document.getElementById(id).value.trim();}
+function setSel(id,v){const el=document.getElementById(id); el.value=v||'';}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function todayDate(){ document.getElementById('pDate').value=new Date().toISOString().slice(0,10); }
+function fmtDate(iso){                       // YYYY-MM-DD -> dd/mm/yyyy
+  if(!iso) return '';
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? (m[3]+'/'+m[2]+'/'+m[1]) : iso;
+}
+/* associate each visible label with its input for accessibility */
+function linkLabels(){
+  document.querySelectorAll('.field').forEach(f=>{
+    const lab=f.querySelector('label'), inp=f.querySelector('input,select,textarea');
+    if(lab && inp && inp.id && !lab.htmlFor){ lab.htmlFor=inp.id; }
+  });
+}
+let flashT;
+function flash(msg){
+  let f=document.getElementById('flash');
+  if(!f){ f=document.createElement('div'); f.id='flash';
+    f.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:10px 18px;border-radius:24px;font-weight:600;z-index:99;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+    document.body.appendChild(f); }
+  f.textContent=msg; f.style.opacity='1';
+  clearTimeout(flashT); flashT=setTimeout(()=>f.style.opacity='0',1600);
+  f.style.transition='opacity .4s';
+}
+
+/* ---------------- init ---------------- */
+linkLabels();
+refreshDoctorUI(); todayDate(); renderRx(); renderHistory();
+refreshMedPickers(); refreshFavorites();
+// live preview + sig line: update as the doctor fills any field
+function onFormInput(){ updateSig(); updatePreview(); }
+document.querySelector('.col-form').addEventListener('input', onFormInput);
+document.querySelector('.col-form').addEventListener('change', onFormInput);
+// recompute pediatric auto-dose when the weight changes
+document.getElementById('pWeight').addEventListener('input', tryAutoDose);
+updatePreview();
+</script>
+</body>
+</html>
