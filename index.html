@@ -3,7 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rx — Prescription Generator (Blank)</title>
+<title>Rx Companion</title>
+<meta name="description" content="Rx Companion — offline prescription generator for physicians, part of the PediaOS family.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#3c3489">
 <style>
   :root{
     --blue:#3c3489; --blue-d:#2a2566; --bg:#f7f3ea; --card:#fffdf8;
@@ -192,7 +197,7 @@
 
 <div class="topbar">
   <div class="rx">℞</div>
-  <h1>Prescription Generator</h1>
+  <h1>Rx Companion</h1>
   <div class="spacer"></div>
   <button class="btn btn-sm" id="previewToggle" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="togglePreview()">👁 Preview</button>
   <select id="doctorSelect" title="Active doctor"></select>
@@ -361,7 +366,7 @@
     <div class="hint">Backup saves all profiles, signatures &amp; prescriptions to one file. Use Restore to move everything to another device (or after reinstalling).</div>
   </div>
 
-  <div class="foot">For use by a registered medical practitioner. Not a substitute for clinical judgment.<br>All data is stored only on this device (offline). Nothing is uploaded.</div>
+  <div class="foot">For use by a registered medical practitioner. Not a substitute for clinical judgment.<br>All data is stored only on this device (offline). Nothing is uploaded.<br>Rx Companion &middot; part of the <a href="https://pediaos.com" style="color:var(--blue)">PediaOS</a> family &middot; created by Dr Vignesh N</div>
 
 </div><!-- /col-form -->
 
@@ -1577,6 +1582,11 @@ document.querySelector('.col-form').addEventListener('change', onFormInput);
 // recompute pediatric auto-dose when the weight changes
 document.getElementById('pWeight').addEventListener('input', tryAutoDose);
 updatePreview();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+}
 </script>
 </body>
 </html>
