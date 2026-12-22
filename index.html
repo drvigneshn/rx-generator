@@ -347,7 +347,7 @@
       <button class="btn btn-primary btn-sm" onclick="addMed()">＋ Add to Prescription</button>
       <button class="btn btn-ghost btn-sm" onclick="clearMedForm()">Clear</button>
     </div>
-    <div class="hint">For children ≤ 30 kg, the dose auto-calculates for common drugs once weight is entered. Above 30 kg, enter the dose yourself.</div>
+    <div class="hint">For children ≤ 30 kg, common oral liquids are calculated from the weight (and age, where it matters) using Dose Companion’s doses. Other liquids are left blank for you to enter. Fixed liquid doses fill in only when the age is 18 or over.</div>
   </div>
 
   <!-- RX LIST -->
@@ -508,11 +508,11 @@ const FORMULARY=[
   {name:"Ofloxacin susp 50mg/5ml", dose:"as per weight", freq:"BD", dur:"5 days", when:"After food"},
   {name:"Cetirizine syrup 5mg/5ml", dose:"5 ml", freq:"HS", dur:"5 days", when:""},
   {name:"Levocetirizine syrup 2.5mg/5ml", dose:"5 ml", freq:"HS", dur:"5 days", when:""},
-  {name:"Chlorpheniramine syrup", dose:"5 ml", freq:"TDS", dur:"3 days", when:""},
+  {name:"Chlorpheniramine syrup 2mg/5ml", dose:"5 ml", freq:"TDS", dur:"3 days", when:""},
   {name:"Cyproheptadine syrup", dose:"5 ml", freq:"BD", dur:"", when:""},
   {name:"Salbutamol syrup 2mg/5ml", dose:"as per weight", freq:"TDS", dur:"5 days", when:""},
-  {name:"Ambroxol pediatric syrup", dose:"as per weight", freq:"TDS", dur:"5 days", when:""},
-  {name:"Bromhexine pediatric syrup", dose:"5 ml", freq:"TDS", dur:"5 days", when:""},
+  {name:"Ambroxol pediatric syrup 15mg/5ml", dose:"as per weight", freq:"TDS", dur:"5 days", when:""},
+  {name:"Bromhexine pediatric syrup 4mg/5ml", dose:"5 ml", freq:"TDS", dur:"5 days", when:""},
   {name:"Ondansetron syrup 2mg/5ml", dose:"as per weight", freq:"SOS", dur:"", when:"Before food"},
   {name:"Domperidone susp 5mg/5ml", dose:"as per weight", freq:"TDS", dur:"3 days", when:"Before food"},
   {name:"ORS (Oral Rehydration Salts)", dose:"after each loose stool", freq:"SOS", dur:"", when:""},
@@ -810,7 +810,7 @@ const BRANDS=[
   {name:"Calpol 250 Syrup", brand:"Calpol 250 Syrup", generic:"Paracetamol 250mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
   {name:"Crocin Advance 500", brand:"Crocin Advance 500", generic:"Paracetamol 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
   {name:"Meftal 500", brand:"Meftal 500", generic:"Mefenamic acid 500mg", form:"Tab", dose:"1", unit:"tab", freq:"1-1-1", route:"Oral", food:"After food", dur:""},
-  {name:"Meftal-P Syrup", brand:"Meftal-P Syrup", generic:"Mefenamic acid 50mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"SOS", route:"Oral", food:"After food", dur:""},
+  {name:"Meftal-P Syrup", brand:"Meftal-P Syrup", generic:"Mefenamic acid 100mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"SOS", route:"Oral", food:"After food", dur:""},
   {name:"Meftal Spas", brand:"Meftal Spas", generic:"Mefenamic acid 250mg + Dicyclomine 10mg", form:"Tab", dose:"1", unit:"tab", freq:"SOS", route:"Oral", food:"After food", dur:""},
   {name:"Combiflam", brand:"Combiflam", generic:"Ibuprofen 400mg + Paracetamol 325mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
   {name:"Brufen 400", brand:"Brufen 400", generic:"Ibuprofen 400mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
@@ -836,7 +836,7 @@ const BRANDS=[
   {name:"Azithral 200 Syrup", brand:"Azithral 200 Syrup", generic:"Azithromycin 200mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-0", route:"Oral", food:"Before food", dur:""},
   {name:"Zifi 200", brand:"Zifi 200", generic:"Cefixime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
   {name:"Taxim-O 200", brand:"Taxim-O 200", generic:"Cefixime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
-  {name:"Zifi 50 Syrup", brand:"Zifi 50 Syrup", generic:"Cefixime 100mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
+  {name:"Zifi 50 Syrup", brand:"Zifi 50 Syrup", generic:"Cefixime 50mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
   {name:"Cepodem 200", brand:"Cepodem 200", generic:"Cefpodoxime 200mg", form:"Tab", dose:"1", unit:"tab", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
   {name:"Cepodem Syrup 50", brand:"Cepodem Syrup 50", generic:"Cefpodoxime 50mg/5ml", form:"Syrup", dose:"", unit:"ml", freq:"1-0-1", route:"Oral", food:"After food", dur:""},
   {name:"Ceff 500", brand:"Ceff 500", generic:"Cephalexin 500mg", form:"Cap", dose:"1", unit:"cap", freq:"1-1-1-1", route:"Oral", food:"After food", dur:""},
@@ -958,23 +958,25 @@ let formWt='';          // weight on screen when the dose in the medicine form w
 
 /* ---------------- dose belongs to one weight ----------------
    Each medicine keeps `wt`, the weight its dose was set for. If the weight on screen differs, the dose
-   is flagged until the doctor edits or confirms it. `need` marks a dose removed when a template loaded. */
+   is flagged until the doctor edits or confirms it. `need` marks a missing dose: a child's liquid added without one, or a dose removed when a template loaded. */
 const LOCAL_ROUTES=['Topical','Both ears','Both eyes','Ophthalmic (eye)','Otic (ear)','Inhalation','Vaginal'];
 function isLocal(m){ return LOCAL_ROUTES.includes(m.route); }
 function isAdult(){ return val('pAgeUnit')==='years' && parseFloat(val('pAge'))>=18; }
 function wtNow(){ const w=parseFloat(val('pWeight')); return w>0?String(w):''; }
-function doseIssue(m){                               // '' | 'need' | 'weight'
+function doseIssue(m){                               // '' | 'need' | 'age' | 'weight'
   if(m.need) return 'need';
+  if(!m.ageOk && tooYoung(m)) return 'age';
   if(!m.dose || isLocal(m) || (m.adult && isAdult())) return '';
   return (m.wt||'')!==wtNow() ? 'weight' : '';
 }
 function issueText(m){
   const k=doseIssue(m);
-  if(k==='need') return 'Enter the dose for this patient. Template doses are not reused.';
+  if(k==='need') return 'Enter the dose for this patient.';
+  if(k==='age') return 'Dose Companion: avoid under '+tooYoung(m)+'.';
   if(k==='weight') return 'Check dose: it was set '+(m.wt?'for '+m.wt+' kg':'with no weight entered')+'. Weight is now '+(wtNow()?wtNow()+' kg':'blank')+'.';
   return '';
 }
-function confirmDose(i){ rx[i].wt=wtNow(); rx[i].adult=isAdult(); renderRx(); }
+function confirmDose(i){ if(doseIssue(rx[i])==='age'){ rx[i].ageOk=true; return renderRx(); } rx[i].wt=wtNow(); rx[i].adult=isAdult(); renderRx(); }
 function dosesOK(){                                  // asks before printing unchecked doses
   const bad=rx.filter(doseIssue).map(m=>'• '+(medDisplayName(m)||'(unnamed)')+': '+issueText(m));
   return !bad.length || confirm('These doses need checking:\n\n'+bad.join('\n')+'\n\nPrint anyway?');
@@ -1142,7 +1144,7 @@ function hideAC(){ acList.style.display='none'; acItems=[]; acIdx=-1; }
 function setField(id, sel){
   if(sel.selectedIndex>0){ const opt=sel.options[sel.selectedIndex]; document.getElementById(id).value = opt.value || opt.text; }
   sel.selectedIndex=0;
-  updateSig(); updatePreview(); if(id==='mGeneric') tryAutoDose();
+  updateSig(); updatePreview(); if(id==='mGeneric') tryAutoDose(true);
 }
 function setDosage(v){ document.getElementById('mDosage').value=v; updateSig(); updatePreview(); }
 /* expand dose into the frequency pattern.
@@ -1221,20 +1223,21 @@ function fillFromMed(m){
     setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.freq||''; setSel('mRoute',m.route);
     document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food);
   } else {                                             // formulary entry (generic name based)
-    const form=parseForm(m.name); const du=parseDoseUnit(m.dose);
+    const form=/\(oral\)/i.test(m.name)?'':parseForm(m.name); const du=parseDoseUnit(m.dose);
     setSel('mForm',form); document.getElementById('mGeneric').value=m.name;
     document.getElementById('mDose').value=du.dose; setSel('mUnit',du.unit);
     document.getElementById('mDosage').value=freqPattern(m.freq)||m.freq||'';
     setSel('mRoute',routeFor(form)); document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.when);
   }
   applyDrugDefaults();
-  updateSig(); tryAutoDose(); updatePreview();
+  tryAutoDose(true,true);
+  updateSig(); updatePreview();
   document.getElementById('mBrand').focus();
 }
 /* sensible defaults for certain drugs */
 function applyDrugDefaults(){
   const g=(val('mGeneric')+' '+val('mBrand')).toLowerCase();
-  if(g.includes('paracetamol')){
+  if(g.includes('paracetamol') && !g.includes('+')){
     document.getElementById('mDosage').value='6 Hourly';
     setSel('mRoute','Oral');
     if(!val('mNote')) document.getElementById('mNote').value='If temp > 100.4 F';
@@ -1262,34 +1265,93 @@ function doseTiming(m){
   return { top: readable, sub:'' };
 }
 
-/* pediatric auto-dose (≤ 30 kg) */
-function pedsDoseFor(generic){
-  const g=(generic||'').toLowerCase();
-  const map=[
-    ['paracetamol',{mgkg:15,max:750}],['ibuprofen',{mgkg:10,max:400}],
-    ['clavulanate',{mgkg:22.5,max:625}],['amoxicillin',{mgkg:20,max:500}],
-    ['azithromycin',{mgkg:10,max:500}],['cefixime',{mgkg:4,max:200}],['cefpodoxime',{mgkg:5,max:200}],
-    ['cephalexin',{mgkg:12.5,max:500}],['metronidazole',{mgkg:7.5,max:400}],
-    ['ondansetron',{mgkg:0.15,max:4}],['domperidone',{mgkg:0.3,max:10}],
-    ['salbutamol',{mgkg:0.1,max:4}],['prednisolone',{mgkg:1,max:40}]
-  ];
-  let hit=null; for(const kv of map){ if(g.includes(kv[0])){ hit=kv[1]; break; } }
-  if(!hit) return null;
-  let conc=null, mm=g.match(/([\d.]+)\s*mg\s*\/\s*5\s*ml/); if(mm) conc=parseFloat(mm[1]);
-  if(!conc){ mm=g.match(/([\d.]+)\s*mg\s*\/\s*ml/); if(mm) conc=parseFloat(mm[1])*5; }
-  return {mgkg:hit.mgkg,max:hit.max,conc:conc};
+/* ---------------- child auto-dose for oral liquids (≤ 30 kg) ----------------
+   Numbers come from Dose Companion (dose.pediaos.com, repo drvigneshn/dose: `D`, `QU`, `K`, `AGED`, `MINAGE`).
+   Change them there first, then here. d = mg/kg/dose, n = doses a day, mx = max mg per dose, min = minimum age in months.
+   `own:1` = not from Dose Companion (kept from earlier versions of this app). */
+const CHILD_DOSE={
+  'paracetamol':{d:15,n:4,mx:1000}, 'ibuprofen':{d:10,n:3,mx:400,min:3}, 'mefenamic acid':{d:8,n:3,mx:500,min:6},
+  'cetirizine':{d:0.25,n:2,mx:5,min:6,age:m=>m<24?{mg:2.5,n:1}:m<72?{mg:2.5,n:2}:{mg:10,n:1}},
+  'levocetirizine':{d:0.125,n:1,mx:2.5,min:24,age:m=>m<72?null:m<144?{mg:2.5,n:1}:{mg:5,n:1}},
+  'chlorpheniramine':{d:0.1,n:4,mx:4,min:24,age:m=>m<72?{mx:1.5}:m<144?{mx:3}:null},
+  'dextromethorphan':{d:1/3,n:3,mx:20,min:48}, 'levodropropizine':{d:1,n:3,mx:60,min:24},
+  'ambroxol':{d:1.6/3,n:3,mx:30}, 'bromhexine':{d:0.5/3,n:3,mx:8,min:24},
+  'salbutamol':{d:0.15,n:3,mx:2,age:m=>m>=144?{mx:4}:null}, 'levosalbutamol':{d:0.075,n:3,mx:2,min:24},
+  'ondansetron':{d:0.15,n:3,mx:4,age:m=>m<48?{mx:2}:m<144?{mx:4}:{mx:8}}, 'domperidone':{d:0.25,n:3,mx:20},
+  'amoxicillin':{d:50/3,n:3,mx:500}, 'amoxicillin-clavulanate':{d:22.5,n:2,mx:875,of:'amoxicillin'},
+  'azithromycin':{d:10,n:1,mx:500,min:6}, 'cefixime':{d:5,n:2,mx:200}, 'cefpodoxime':{d:5,n:2,mx:200},
+  'cephalexin':{d:40/3,n:3,mx:500}, 'cefuroxime':{d:15,n:2,mx:500},
+  'metronidazole':{d:7.5,n:3,mx:400,own:1}, 'prednisolone':{d:1,n:1,mx:40,own:1}
+};
+const NO_DOSE_LIMIT=['guaifenesin'];                  // may sit in a combination without setting the volume
+const COAMOX={228:200,228.5:200,457:400,642.9:600,156.25:125,312.5:250};   // label total -> amoxicillin, per 5 ml
+/* "Drug A 100mg + Drug B 50mg / 5ml" -> [{k,c}] with c = mg per ml. Returns null unless every ingredient and
+   strength is recognised: a strength is never borrowed from another ingredient. */
+function parseLiquid(text){
+  const t=(text||'').toLowerCase().trim(), vol=/\/\s*(\d*\.?\d*)\s*ml\s*$/.exec(t); if(!vol) return null;
+  const ml=vol[1]?parseFloat(vol[1]):1; if(!(ml>0)) return null;
+  const out=[];
+  for(const part of t.slice(0,vol.index).split('+')){
+    const m=/^(.*?)\s*(\d+(?:\.\d+)?)\s*mg$/.exec(part.trim()); if(!m) return null;
+    let k=m[1].replace(/\b(dry|oral|pediatric|paediatric|syrup|suspension|susp|drops|solution)\b/g,' ').replace(/\s+/g,' ').trim();
+    let mg=parseFloat(m[2]);
+    if(k==='amoxycillin') k='amoxicillin';
+    if(k==='clavulanate'||k==='clavulanic acid'){ if(!out.some(x=>x.k==='amoxicillin')) return null; k='clavulanic'; }
+    if(k==='amoxicillin-clavulanate'){ mg=ml===5?COAMOX[mg]:0; if(!mg) return null; }
+    else if(k!=='clavulanic' && !CHILD_DOSE[k] && !NO_DOSE_LIMIT.includes(k)) return null;
+    out.push({k,c:mg/ml});
+  }
+  if(out.some(x=>x.k==='clavulanic')) return out.length===2 ? [{k:'amoxicillin-clavulanate',c:out.find(x=>x.k==='amoxicillin').c}] : null;
+  return out.some(x=>CHILD_DOSE[x.k]) ? out : null;
 }
-function tryAutoDose(){
-  const hint=document.getElementById('autoDoseHint'); if(hint) hint.textContent='';
-  const w=parseFloat(val('pWeight')), generic=val('mGeneric');
-  if(!w || !generic) return;
-  if(w>30){ if(hint) hint.textContent='Weight > 30 kg — enter the dose manually.'; return; }
-  const dd=pedsDoseFor(generic); if(!dd || !dd.conc) return;
-  let mg=Math.round(w*dd.mgkg*10)/10; if(dd.max && mg>dd.max) mg=dd.max;
-  const ml=Math.round((mg/(dd.conc/5))*10)/10;
-  document.getElementById('mDose').value=ml; document.getElementById('mUnit').value='ml'; formWt=wtNow();
-  if(hint) hint.textContent='Auto dose for '+w+' kg: '+mg+' mg ≈ '+ml+' ml — verify.';
-  updateSig(); updatePreview();
+function ageMonths(){
+  const a=parseFloat(val('pAge')); if(isNaN(a)) return null;
+  return a*{years:12,months:1,days:12/365}[val('pAgeUnit')||'years'];
+}
+/* -> null (not a known liquid) | {young:'2 years'} | {ml,n,text,byAge} */
+function childDose(generic,w,age){
+  const ing=parseLiquid(generic); if(!ing) return null;
+  const min=Math.max(...ing.map(x=>(CHILD_DOSE[x.k]||{}).min||0));
+  if(age!==null && age<min) return {young:min<24?min+' months':min/12+' years'};
+  let best=null, n=9;
+  for(const x of ing){
+    const D=CHILD_DOSE[x.k]; if(!D) continue;
+    const a=(age!==null&&D.age&&D.age(age))||{}, mg=a.mg||Math.min(D.d*w,a.mx||D.mx), ml=mg/x.c;
+    n=Math.min(n,a.n||D.n);
+    if(!best||ml<best.ml) best={ml,own:D.own};         // combination: the ingredient reaching its dose first sets the volume
+  }
+  const ml=best.ml<10?Math.round(best.ml*10)/10:Math.round(best.ml*2)/2;
+  if(ml<0.1) return null;
+  const gives=ing.filter(x=>CHILD_DOSE[x.k]).map(x=>(ing.length>1||CHILD_DOSE[x.k].of?(CHILD_DOSE[x.k].of||x.k)+' ':'')+Math.round(ml*x.c*10)/10+' mg').join(' + ');
+  return {ml,n,own:best.own,gives,needAge:age===null&&min?min:0};
+}
+const TIMES={1:'once a day',2:'twice a day',3:'3 times a day',4:'4 times a day'};
+let autoFilled=false;                                 // the dose in the form came from the calculator, not the doctor
+function isLiquidForm(){ const u=val('mUnit'); if(u) return /^ml$/i.test(u); return /\bml\b/i.test(val('mGeneric')) || /^(syrup|suspension|drops)$/i.test(val('mForm')); }
+/* force: replace whatever dose is in the form. Otherwise a dose the doctor typed is left alone. */
+function tryAutoDose(force,setFreq){
+  const hint=document.getElementById('autoDoseHint'), dose=document.getElementById('mDose'); hint.textContent='';
+  const generic=val('mGeneric'), route=val('mRoute'); if(!generic || isAdult() || (route&&route!=='Oral') || !isLiquidForm()) return;
+  if(!force && !autoFilled && dose.value.trim()) return;
+  if(force || autoFilled){ dose.value=''; autoFilled=false; }
+  const w=parseFloat(val('pWeight')), done=t=>{ hint.textContent=t; updateSig(); updatePreview(); };
+  if(!parseLiquid(generic)) return done('No checked child dose for this medicine. Enter the dose yourself.');
+  if(!(w>0)) return done('Enter the weight to calculate the dose.');
+  if(w>30) return done('Weight > 30 kg — enter the dose manually.');
+  const r=childDose(generic,w,ageMonths());
+  if(!r) return done('No checked child dose for this medicine. Enter the dose yourself.');
+  if(r.young) return done('Dose Companion: avoid under '+r.young+'. No dose filled in.');
+  dose.value=r.ml; document.getElementById('mUnit').value='ml'; formWt=wtNow(); autoFilled=true;
+  const f=document.getElementById('mDosage');
+  if(setFreq && (!f.value || isPattern(f.value))){ const have=f.value.split('-').filter(x=>x!=='0'&&x!=='').length;
+    if(have!==r.n) f.value={1:'1-0-0',2:'1-0-1',3:'1-1-1',4:'1-1-1-1'}[r.n]; }
+  done('Auto dose for '+w+' kg: '+r.ml+' ml = '+r.gives+', at most '+TIMES[r.n]+' — verify.'+
+    (r.needAge?' Not under '+(r.needAge<24?r.needAge+' months':r.needAge/12+' years')+': enter the age.':'')+
+    (/metronidazole/i.test(generic)?' Amoebiasis needs a higher dose.':''));
+}
+function tooYoung(m){                                 // checks medicines already in the list when the age is entered later
+  const a=ageMonths(); if(a===null||isAdult()||m.route&&m.route!=='Oral') return '';
+  const r=childDose(m.generic,10,a); return (r&&r.young)||'';
 }
 
 /* ---------------- favorites (saved prescription sets) ---------------- */
@@ -1329,6 +1391,7 @@ function addMed(){
   let brand=val('mBrand'), generic=val('mGeneric');
   const item={form:val('mForm'),brand:brand,generic:generic,dose:val('mDose'),unit:val('mUnit'),
               dosage:val('mDosage'),route:val('mRoute'),food:val('mFood'),note:val('mNote'),dur:val('mDur'),wt:formWt,adult:isAdult()};
+  if(!item.dose && !item.adult && (!item.route||item.route==='Oral') && isLiquidForm()) item.need=true;   // a child's syrup with no dose
   if(!brand && !generic && !item.dose && !item.dosage && !item.dur && !item.note){
     document.getElementById('mBrand').focus(); return;
   }
@@ -1357,7 +1420,7 @@ function renderRx(){
         <div class="sub">${[m.brand&&m.generic?('('+m.generic+')'):'', expandSig(m.dose,m.unit,m.dosage), m.route, m.dur, m.food, m.note].filter(Boolean).map(esc).join(' · ')}</div>
         ${doseIssue(m)?`<div class="rx-check" role="status">${esc(issueText(m))}
           <button class="btn btn-primary btn-sm" onclick="editMed(${i})">${doseIssue(m)==='need'?'Enter dose':'Change dose'}</button>
-          ${doseIssue(m)==='weight'?`<button class="btn btn-ghost btn-sm" onclick="confirmDose(${i})">Keep ${esc([m.dose,m.unit].filter(Boolean).join(' '))}</button>`:''}</div>`:''}
+          ${doseIssue(m)!=='need'?`<button class="btn btn-ghost btn-sm" onclick="confirmDose(${i})">Keep ${esc([m.dose,m.unit].filter(Boolean).join(' ')||'medicine')}</button>`:''}</div>`:''}
       </div>
       <button class="rx-del" style="background:#efe7d3;color:var(--blue);margin-right:6px" onclick="editMed(${i})">Edit</button>
       <button class="rx-del" onclick="delMed(${i})">Remove</button>
@@ -1376,14 +1439,15 @@ function editMed(i){
   setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.dosage||''; setSel('mRoute',m.route);
   document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food); document.getElementById('mNote').value=m.note||'';
   rx.splice(i,1); renderRx(); updateSig();
-  if(issue) tryAutoDose();                           // offer a fresh dose for the weight on screen
+  autoFilled=false;
+  if(issue) tryAutoDose(true);                           // offer a fresh dose for the weight on screen
   document.getElementById('mBrand').scrollIntoView({behavior:'smooth',block:'center'});
   flash('Edit fields, then press Add');
 }
 function delMed(i){ rx.splice(i,1); renderRx(); }
 function clearMedForm(){
   ['mBrand','mGeneric','mDose','mDosage','mDur','mNote'].forEach(i=>document.getElementById(i).value='');
-  setSel('mForm',''); setSel('mUnit',''); setSel('mRoute',''); setSel('mFood',''); updateSig();
+  setSel('mForm',''); setSel('mUnit',''); setSel('mRoute',''); setSel('mFood',''); autoFilled=false; document.getElementById('autoDoseHint').textContent=''; updateSig();
 }
 
 /* ---------------- save / history ---------------- */
@@ -1486,70 +1550,6 @@ function restoreData(e){
     e.target.value='';
   };
   r.readAsText(f);
-}
-
-/* ---------------- pediatric dose calculator ----------------
-   mgkg = typical mg per kg PER DOSE; conc = mg per 5 ml; freq = M-N-N pattern.
-   These are common references only — the doctor verifies every dose. */
-const PEDS_DRUGS=[
-  {id:'para',   name:'Paracetamol syrup 250mg/5ml',   mgkg:15,  conc:250, freq:'1-1-1', max:750},
-  {id:'ibu',    name:'Ibuprofen syrup 100mg/5ml',     mgkg:10,  conc:100, freq:'1-1-1', max:400},
-  {id:'amox125',name:'Amoxicillin susp 125mg/5ml',    mgkg:20,  conc:125, freq:'1-0-1', max:500},
-  {id:'amox250',name:'Amoxicillin susp 250mg/5ml',    mgkg:20,  conc:250, freq:'1-0-1', max:500},
-  {id:'azi',    name:'Azithromycin susp 200mg/5ml',   mgkg:10,  conc:200, freq:'1-0-0', max:500},
-  {id:'cefix',  name:'Cefixime susp 100mg/5ml',       mgkg:4,   conc:100, freq:'1-0-1', max:200},
-  {id:'cefpod', name:'Cefpodoxime susp 50mg/5ml',     mgkg:5,   conc:50,  freq:'1-0-1', max:200},
-  {id:'ceph',   name:'Cephalexin susp 125mg/5ml',     mgkg:12.5,conc:125, freq:'1-1-1', max:500},
-  {id:'metro',  name:'Metronidazole susp 100mg/5ml',  mgkg:7.5, conc:100, freq:'1-1-1', max:400},
-  {id:'ond',    name:'Ondansetron syrup 2mg/5ml',     mgkg:0.15,conc:2,   freq:'SOS',   max:4},
-  {id:'domp',   name:'Domperidone susp 5mg/5ml',      mgkg:0.3, conc:5,   freq:'1-1-1', max:10},
-  {id:'salb',   name:'Salbutamol syrup 2mg/5ml',      mgkg:0.1, conc:2,   freq:'1-1-1', max:4},
-  {id:'pred',   name:'Prednisolone syrup 5mg/5ml',    mgkg:1,   conc:5,   freq:'1-0-0', max:40},
-  {id:'custom', name:'Custom (enter mg/kg yourself)', mgkg:null,conc:null,freq:''}
-];
-function toggleCalc(){
-  const sel=document.getElementById('cDrug');
-  if(sel.options.length<=1){ PEDS_DRUGS.forEach(dg=>{ const o=document.createElement('option'); o.value=dg.id; o.textContent=dg.name; sel.appendChild(o); }); }
-  const p=document.getElementById('calcPanel'); const show=p.style.display==='none';
-  p.style.display=show?'block':'none';
-  if(show){ document.getElementById('cWt').value=val('pWeight')||''; recalc(); }
-}
-function curDrug(){ return PEDS_DRUGS.find(d=>d.id===document.getElementById('cDrug').value)||null; }
-function onDrugSelect(){
-  const dg=curDrug();
-  if(dg && dg.id!=='custom'){ document.getElementById('cMgkg').value=dg.mgkg; document.getElementById('cConc').value=dg.conc; }
-  recalc();
-}
-function recalc(){
-  const wt=parseFloat(document.getElementById('cWt').value);
-  const mgkg=parseFloat(document.getElementById('cMgkg').value);
-  const conc=parseFloat(document.getElementById('cConc').value);
-  const dg=curDrug();
-  const out=document.getElementById('calcOut');
-  if(!wt||!mgkg){ out.textContent='Choose a drug and enter weight.'; return; }
-  let mg=Math.round(wt*mgkg*10)/10, capped='';
-  if(dg && dg.max && mg>dg.max){ mg=dg.max; capped=' (capped at adult max)'; }
-  let s='= '+mg+' mg per dose'+capped;
-  if(conc){ const ml=Math.round((mg/(conc/5))*10)/10; s+='  ≈  '+ml+' ml'; }
-  if(dg && dg.freq){ s+='   ['+dg.freq+']'; }
-  out.textContent=s;
-}
-function addCalcToRx(){
-  const wt=parseFloat(document.getElementById('cWt').value);
-  const mgkg=parseFloat(document.getElementById('cMgkg').value);
-  const conc=parseFloat(document.getElementById('cConc').value);
-  const dg=curDrug();
-  if(!wt||!mgkg||!conc){ flash('Enter drug, weight & strength first'); return; }
-  let mg=Math.round(wt*mgkg*10)/10; if(dg&&dg.max&&mg>dg.max) mg=dg.max;
-  const ml=Math.round((mg/(conc/5))*10)/10;
-  clearMedForm();
-  if(dg && dg.id!=='custom'){ document.getElementById('mGeneric').value=dg.name; setSel('mForm',parseForm(dg.name)); }
-  document.getElementById('mDose').value=ml; setSel('mUnit','ml');
-  if(dg && dg.freq) document.getElementById('mDosage').value=dg.freq;
-  setSel('mRoute','Oral');
-  document.getElementById('mNote').value=(mg+' mg/dose, wt '+wt+' kg');
-  addMed();
-  flash('Added '+ml+' ml — verify the dose');
 }
 
 /* ---------------- prescription sheet (shared by preview + print) ---------------- */
@@ -1821,8 +1821,8 @@ document.getElementById('pNka').addEventListener('change', e=>{
 });
 // recompute pediatric auto-dose when the weight changes
 document.getElementById('pWeight').addEventListener('input', ()=>{ tryAutoDose(); renderRx(); });
-['pAge','pAgeUnit'].forEach(i=>document.getElementById(i).addEventListener('input', renderRx));
-document.getElementById('mDose').addEventListener('input', ()=>{ formWt=wtNow(); });
+['pAge','pAgeUnit'].forEach(i=>document.getElementById(i).addEventListener('input', ()=>{ tryAutoDose(); renderRx(); }));
+document.getElementById('mDose').addEventListener('input', ()=>{ formWt=wtNow(); autoFilled=false; });
 updatePreview();
 </script>
 <script>

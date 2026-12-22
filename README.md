@@ -25,6 +25,11 @@ Never infer a negative allergy history from an empty field.
 Saved brands never store a dose. Templates drop doses on load, except local treatment (skin, eye, ear, inhaler)
 and adult templates loaded for an adult. Each medicine keeps `wt`; `doseIssue()` flags it when the weight changes.
 
+## Child doses for liquids
+`CHILD_DOSE` copies Dose Companion (`drvigneshn/dose`); change doses there first. `parseLiquid()` reads each
+ingredient's own strength and gives no dose if any part is unknown. Liquids without a checked dose stay blank
+unless the patient is an adult. Check a brand's strength against the carton before adding it to `BRANDS`.
+
 ## Home instructions (English / Tamil)
 Switched off: the button (`#hoBtn`) is `hidden` until the Tamil wording is reviewed.
 `HO`, `HO_VAL`, `HO_UNIT` and `HO_SIGNS` in `index.html` hold the fixed phrases as `[English, Tamil]`.
