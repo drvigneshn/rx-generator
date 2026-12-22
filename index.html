@@ -71,6 +71,8 @@
   /* rx list */
   .rx-item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
   .rx-item:last-child{border-bottom:none}
+  .rx-check{margin-top:6px;padding:8px 10px;border-radius:8px;background:#fdecec;color:#8c2415;font-size:13px;font-weight:600}
+  .rx-check .btn{margin:6px 6px 0 0;min-height:44px}
   .rx-num{background:var(--blue);color:#fff;min-width:24px;height:24px;border-radius:6px;
           display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:2px}
   .rx-body{flex:1}
@@ -946,10 +948,36 @@ const BRANDS=[
   {name:"Refresh Tears", brand:"Refresh Tears", generic:"Carboxymethylcellulose eye drops", form:"Eye drops", dose:"1", unit:"drops", freq:"1-1-1-1", route:"Both eyes", food:"", dur:""},
   {name:"Betadine Gargle", brand:"Betadine Gargle", generic:"Povidone-iodine gargle", form:"Gargle", dose:"gargle", unit:"", freq:"1-0-1", route:"Oral", food:"", dur:""},
 ];
-function allMeds(){ return FORMULARY.concat(BRANDS, DB.get('customMeds',[])); }
+// a saved brand never carries a dose: that dose belonged to an earlier patient (older data may still hold one)
+function allMeds(){ return FORMULARY.concat(BRANDS, DB.get('customMeds',[]).map(m=>({...m,dose:''}))); }
 
 /* ---------------- state ---------------- */
 let rx=[];              // current medicine list
+let formWt='';          // weight on screen when the dose in the medicine form was set
+
+/* ---------------- dose belongs to one weight ----------------
+   Each medicine keeps `wt`, the weight its dose was set for. If the weight on screen differs, the dose
+   is flagged until the doctor edits or confirms it. `need` marks a dose removed when a template loaded. */
+const LOCAL_ROUTES=['Topical','Both ears','Both eyes','Ophthalmic (eye)','Otic (ear)','Inhalation','Vaginal'];
+function isLocal(m){ return LOCAL_ROUTES.includes(m.route); }
+function isAdult(){ return val('pAgeUnit')==='years' && parseFloat(val('pAge'))>=18; }
+function wtNow(){ const w=parseFloat(val('pWeight')); return w>0?String(w):''; }
+function doseIssue(m){                               // '' | 'need' | 'weight'
+  if(m.need) return 'need';
+  if(!m.dose || isLocal(m) || (m.adult && isAdult())) return '';
+  return (m.wt||'')!==wtNow() ? 'weight' : '';
+}
+function issueText(m){
+  const k=doseIssue(m);
+  if(k==='need') return 'Enter the dose for this patient. Template doses are not reused.';
+  if(k==='weight') return 'Check dose: it was set '+(m.wt?'for '+m.wt+' kg':'with no weight entered')+'. Weight is now '+(wtNow()?wtNow()+' kg':'blank')+'.';
+  return '';
+}
+function confirmDose(i){ rx[i].wt=wtNow(); rx[i].adult=isAdult(); renderRx(); }
+function dosesOK(){                                  // asks before printing unchecked doses
+  const bad=rx.filter(doseIssue).map(m=>'• '+(medDisplayName(m)||'(unnamed)')+': '+issueText(m));
+  return !bad.length || confirm('These doses need checking:\n\n'+bad.join('\n')+'\n\nPrint anyway?');
+}
 
 /* ---------------- doctors ---------------- */
 function doctors(){ return DB.get('doctors',[]); }
@@ -1185,7 +1213,7 @@ function parseDoseUnit(doseStr){
   return {dose:s,unit:''};
 }
 function fillFromMed(m){
-  clearMedForm();
+  clearMedForm(); formWt=wtNow();
   if(m.generic!==undefined || m.brand!==undefined){   // rich custom med — restore fields
     setSel('mForm',m.form); document.getElementById('mBrand').value=m.brand||'';
     document.getElementById('mGeneric').value=m.generic||''; document.getElementById('mDose').value=m.dose||'';
@@ -1258,7 +1286,7 @@ function tryAutoDose(){
   const dd=pedsDoseFor(generic); if(!dd || !dd.conc) return;
   let mg=Math.round(w*dd.mgkg*10)/10; if(dd.max && mg>dd.max) mg=dd.max;
   const ml=Math.round((mg/(dd.conc/5))*10)/10;
-  document.getElementById('mDose').value=ml; document.getElementById('mUnit').value='ml';
+  document.getElementById('mDose').value=ml; document.getElementById('mUnit').value='ml'; formWt=wtNow();
   if(hint) hint.textContent='Auto dose for '+w+' kg: '+mg+' mg ≈ '+ml+' ml — verify.';
   updateSig(); updatePreview();
 }
@@ -1272,15 +1300,21 @@ function refreshFavorites(){
 function saveFavorite(){
   if(!rx.length){ flash('Add medicines first'); return; }
   const name=prompt('Name this template (e.g. URTI, Gastroenteritis):'); if(!name) return;
-  const f=DB.get('favorites',[]); f.push({name:name.trim(), rx:JSON.parse(JSON.stringify(rx)), advice:val('advice')});
+  const f=DB.get('favorites',[]); f.push({name:name.trim(), rx:JSON.parse(JSON.stringify(rx)), advice:val('advice'), adult:isAdult()});
   DB.set('favorites',f); refreshFavorites(); flash('Favorite saved');
 }
 function loadFavorite(){
   const sel=document.getElementById('favLoad'); const i=sel.value; sel.selectedIndex=0;
   if(i==='') return; const f=DB.get('favorites',[])[+i]; if(!f) return;
-  f.rx.forEach(m=>rx.push(JSON.parse(JSON.stringify(m))));
+  // reuse a dose only for local treatment, or a template saved from an adult and loaded for an adult
+  const keepAll=f.adult && isAdult(); let cleared=0;
+  f.rx.forEach(m=>{
+    const c={...m, wt:wtNow(), adult:isAdult()};
+    if(c.need || (c.dose && !keepAll && !isLocal(c))){ c.dose=''; c.need=true; cleared++; }
+    rx.push(c);
+  });
   if(!val('advice') && f.advice) document.getElementById('advice').value=f.advice;
-  renderRx(); flash('Loaded: '+f.name);
+  renderRx(); flash('Loaded: '+f.name+(cleared?' — enter '+cleared+' dose'+(cleared>1?'s':''):''));
 }
 function deleteFavorite(){
   const f=DB.get('favorites',[]); if(!f.length){ flash('No favorites saved'); return; }
@@ -1293,7 +1327,7 @@ function medDisplayName(m){ return [m.form,(m.brand||m.generic||'')].filter(Bool
 function addMed(){
   let brand=val('mBrand'), generic=val('mGeneric');
   const item={form:val('mForm'),brand:brand,generic:generic,dose:val('mDose'),unit:val('mUnit'),
-              dosage:val('mDosage'),route:val('mRoute'),food:val('mFood'),note:val('mNote'),dur:val('mDur')};
+              dosage:val('mDosage'),route:val('mRoute'),food:val('mFood'),note:val('mNote'),dur:val('mDur'),wt:formWt,adult:isAdult()};
   if(!brand && !generic && !item.dose && !item.dosage && !item.dur && !item.note){
     document.getElementById('mBrand').focus(); return;
   }
@@ -1302,7 +1336,7 @@ function addMed(){
   const key=(brand||generic);
   if(key && !allMeds().some(m=>m.name.toLowerCase()===key.toLowerCase())){
     const cm=DB.get('customMeds',[]);
-    cm.push({name:key,form:item.form,brand:item.brand,generic:item.generic,dose:item.dose,unit:item.unit,freq:item.dosage,route:item.route,food:item.food,dur:item.dur});
+    cm.push({name:key,form:item.form,brand:item.brand,generic:item.generic,dose:'',unit:item.unit,freq:item.dosage,route:item.route,food:item.food,dur:item.dur});
     DB.set('customMeds',cm);
   }
   renderRx(); clearMedForm();
@@ -1320,6 +1354,9 @@ function renderRx(){
       <div class="rx-body">
         <div class="nm">${esc(medDisplayName(m)||'(unnamed)')}</div>
         <div class="sub">${[m.brand&&m.generic?('('+m.generic+')'):'', expandSig(m.dose,m.unit,m.dosage), m.route, m.dur, m.food, m.note].filter(Boolean).map(esc).join(' · ')}</div>
+        ${doseIssue(m)?`<div class="rx-check" role="status">${esc(issueText(m))}
+          <button class="btn btn-primary btn-sm" onclick="editMed(${i})">${doseIssue(m)==='need'?'Enter dose':'Change dose'}</button>
+          ${doseIssue(m)==='weight'?`<button class="btn btn-ghost btn-sm" onclick="confirmDose(${i})">Keep ${esc([m.dose,m.unit].filter(Boolean).join(' '))}</button>`:''}</div>`:''}
       </div>
       <button class="rx-del" style="background:#efe7d3;color:var(--blue);margin-right:6px" onclick="editMed(${i})">Edit</button>
       <button class="rx-del" onclick="delMed(${i})">Remove</button>
@@ -1332,11 +1369,13 @@ function moveMed(i,dir){
 }
 function editMed(i){
   const m=rx[i]; if(!m) return;
+  const issue=doseIssue(m); formWt=m.wt||'';
   setSel('mForm',m.form); document.getElementById('mBrand').value=m.brand||'';
   document.getElementById('mGeneric').value=m.generic||''; document.getElementById('mDose').value=m.dose||'';
   setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.dosage||''; setSel('mRoute',m.route);
   document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food); document.getElementById('mNote').value=m.note||'';
   rx.splice(i,1); renderRx(); updateSig();
+  if(issue) tryAutoDose();                           // offer a fresh dose for the weight on screen
   document.getElementById('mBrand').scrollIntoView({behavior:'smooth',block:'center'});
   flash('Edit fields, then press Add');
 }
@@ -1401,7 +1440,10 @@ function loadHist(id){
   document.getElementById('pDate').value=r.date||'';
   document.getElementById('pFollow').value=r.patient.follow||'';
   document.getElementById('advice').value=r.advice||'';
-  rx=JSON.parse(JSON.stringify(r.rx)); renderRx();
+  rx=JSON.parse(JSON.stringify(r.rx));
+  // records saved before doses kept their weight: use the weight saved with that prescription
+  rx.forEach(m=>{ if(m.wt===undefined){ m.wt=wtNow(); m.adult=isAdult(); } });
+  renderRx(); clearMedForm();
   if(r.doc){ DB.set('activeDoc',r.doc.id); refreshDoctorUI(); }
   window.scrollTo({top:0,behavior:'smooth'});
   flash('Loaded '+(r.serial?fmtSerial(r.serial):'')+' — edit or reprint');
@@ -1578,6 +1620,7 @@ function togglePreview(){
 /* ---------------- print ---------------- */
 function printRx(){
   if(!val('pName')){ if(!confirm('No patient name entered. Print anyway?')) return; }
+  if(!dosesOK()) return;
   ensureSerial();
   updatePreview();
   printSheet(buildSheetHTML(fmtSerial(currentSerial)));
@@ -1727,6 +1770,7 @@ function closeHandout(){ document.getElementById('hoOverlay').classList.remove('
 function printHandout(){
   const h=renderHandout();
   if(!val('pName') && !confirm('No patient name entered. Print anyway?')) return;
+  if(!dosesOK()) return;
   if(h.unclear.length && !confirm('Dose or frequency is missing or unclear for: '+h.unclear.join(', ')+'. Print anyway?')) return;
   printSheet(h.html);
 }
@@ -1775,7 +1819,9 @@ document.getElementById('pNka').addEventListener('change', e=>{
   updatePreview();
 });
 // recompute pediatric auto-dose when the weight changes
-document.getElementById('pWeight').addEventListener('input', tryAutoDose);
+document.getElementById('pWeight').addEventListener('input', ()=>{ tryAutoDose(); renderRx(); });
+['pAge','pAgeUnit'].forEach(i=>document.getElementById(i).addEventListener('input', renderRx));
+document.getElementById('mDose').addEventListener('input', ()=>{ formWt=wtNow(); });
 updatePreview();
 </script>
 <script>

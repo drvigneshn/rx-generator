@@ -21,6 +21,10 @@ https://rx.pediaos.com
 Blank prints "Not recorded". "No known allergies" prints only when the doctor ticks the box (`pNka`).
 Never infer a negative allergy history from an empty field.
 
+## A dose belongs to one patient and weight
+Saved brands never store a dose. Templates drop doses on load, except local treatment (skin, eye, ear, inhaler)
+and adult templates loaded for an adult. Each medicine keeps `wt`; `doseIssue()` flags it when the weight changes.
+
 ## Home instructions (English / Tamil)
 `HO`, `HO_VAL`, `HO_UNIT` and `HO_SIGNS` in `index.html` hold the fixed phrases as `[English, Tamil]`.
 Typed text outside those lists prints as typed and is flagged on screen. A medicine with a missing or
