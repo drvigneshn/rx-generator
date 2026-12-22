@@ -17,6 +17,15 @@ https://rx.pediaos.com
 - `.nojekyll` — tells GitHub Pages to serve the site as-is (no Jekyll processing).
 - `CNAME` — custom domain (`rx.pediaos.com`).
 
+## Allergies
+Blank prints "Not recorded". "No known allergies" prints only when the doctor ticks the box (`pNka`).
+Never infer a negative allergy history from an empty field.
+
+## Home instructions (English / Tamil)
+`HO`, `HO_VAL`, `HO_UNIT` and `HO_SIGNS` in `index.html` hold the fixed phrases as `[English, Tamil]`.
+Typed text outside those lists prints as typed and is flagged on screen. A medicine with a missing or
+ambiguous dose or frequency prints "ask the clinic". Have a Tamil-reading clinician check any wording change.
+
 ## Data & storage
 Everything (doctor profiles, signatures, saved prescriptions, templates) is
 stored only in the browser's local storage on the device in use. Nothing is

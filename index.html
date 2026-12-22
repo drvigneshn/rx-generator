@@ -162,11 +162,34 @@
   .rx-paper .p-foot{margin-top:16px;border-top:1px solid #ccc;padding-top:6px;font-size:10px;color:#666;text-align:center}
   .rx-paper .empty-sheet{color:#aaa;text-align:center;padding:30px 0;font-style:italic}
 
+  .check{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:inherit;margin:0;cursor:pointer}
+  .check input{width:20px;height:20px;flex:none}
+
+  /* home instructions for the family */
+  .ho-warn{margin-top:12px;padding:9px 12px;border-radius:8px;background:#fdecec;color:#8c2415;font-size:13px}
+  .ho-warn:empty{display:none}
+  .ho-warn div+div{margin-top:6px}
+  .ho-paper{border:1px solid var(--line);border-radius:8px;padding:14px}
+  .ho{font-family:system-ui,"Noto Sans Tamil","Nirmala UI","Latha","Tamil Sangam MN",sans-serif;font-size:14px;line-height:1.5;color:#111}
+  .ho h1{font-size:18px;margin:0 0 2px}
+  .ho h2{font-size:15px;margin:14px 0 4px}
+  .ho .ho-top{border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px}
+  .ho .ho-med{border:1px solid #888;border-radius:6px;padding:8px 10px;margin-top:8px;break-inside:avoid}
+  .ho .ho-nm{font-weight:700;font-size:15px}
+  .ho .ho-gen{font-size:12px;color:#444}
+  .ho .ho-slots{display:flex;gap:6px;margin:6px 0}
+  .ho .ho-slot{flex:1;border:1px solid #bbb;border-radius:4px;text-align:center;padding:4px 2px;font-size:12px}
+  .ho .ho-slot b{display:block;font-size:14px}
+  .ho .ho-off{color:#666}
+  .ho .ho-red{border:2px solid #a3311f;border-radius:6px;padding:4px 12px 8px;margin-top:12px;break-inside:avoid}
+  .ho .ho-red h2{color:#a3311f;margin-top:6px}
+  .ho ul{margin:4px 0;padding-left:20px}
+
   /* ---------- PRINT ---------- */
   #print-area{display:none}
   @media print{
     body{background:#fff}
-    .wrap,.topbar,.overlay{display:none !important}
+    .wrap,.topbar,.overlay,#flash{display:none !important}
     #print-area{display:block !important;padding:0;color:#000;font-size:10px}
     .p-head{display:flex;justify-content:space-between;border-bottom:2px solid var(--blue);padding-bottom:6px}
     .p-doc h1{margin:0;color:var(--blue);font-size:15px}
@@ -259,7 +282,9 @@
           <div class="field"><label>Review after</label><input id="pReview" placeholder="e.g. 5 days"></div>
           <div class="field"><label>Follow-up date</label><input id="pFollow" type="date"></div>
         </div>
-        <div class="field" style="margin-top:12px"><label>Allergies</label><input id="pAllergy" placeholder="Leave blank if none — prints “No known allergies”"></div>
+        <div class="field" style="margin-top:12px"><label>Allergies</label><input id="pAllergy" placeholder="e.g. Penicillin — rash"></div>
+        <label class="check"><input type="checkbox" id="pNka"> Asked: no known allergies</label>
+        <div class="hint">If both are left blank, the prescription prints “Allergies: Not recorded”.</div>
       </div>
     </div>
   </div>
@@ -341,6 +366,7 @@
   <div class="card">
     <div class="btn-row">
       <button class="btn btn-green" onclick="printRx()">🖨 Print / Save as PDF</button>
+      <button class="btn btn-primary" onclick="openHandout()">👪 Home instructions (English / தமிழ்)</button>
       <button class="btn btn-primary" onclick="saveRx()">💾 Save prescription</button>
       <button class="btn btn-ghost" onclick="newRx()">＋ New / Clear</button>
     </div>
@@ -426,6 +452,26 @@
       <button class="btn btn-ghost btn-sm" onclick="newDoctor()">＋ New doctor</button>
       <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteDoctor()">Delete</button>
     </div>
+  </div>
+</div>
+
+<!-- HOME INSTRUCTIONS MODAL -->
+<div class="overlay" id="hoOverlay" role="dialog" aria-modal="true" aria-labelledby="hoTitle">
+  <div class="modal">
+    <button class="close" aria-label="Close" onclick="closeHandout()">×</button>
+    <h3 id="hoTitle">Home instructions for the family</h3>
+    <div class="field"><label for="hoLang">Language</label>
+      <select id="hoLang" onchange="DB.set('handoutLang',this.value);renderHandout()">
+        <option value="both">தமிழ் + English</option><option value="ta">தமிழ்</option><option value="en">English</option>
+      </select>
+    </div>
+    <div id="hoWarn" class="ho-warn" role="status"></div>
+    <details style="margin:12px 0"><summary>Warning signs to print</summary><div id="hoSigns"></div></details>
+    <div class="btn-row" style="margin-bottom:12px">
+      <button class="btn btn-green btn-sm" onclick="printHandout()">🖨 Print / Save as PDF</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeHandout()">Close</button>
+    </div>
+    <div id="hoPaper" class="ho-paper"></div>
   </div>
 </div>
 
@@ -1312,7 +1358,7 @@ function saveRx(){
   const rec={
     id:Date.now(), serial:currentSerial, doc:activeDoc(), date:val('pDate'),
     patient:{salut:val('pSalut'),name:val('pName'),age:val('pAge'),ageUnit:val('pAgeUnit'),sex:val('pSex'),weight:val('pWeight'),temp:val('pTemp'),tempUnit:val('pTempUnit'),
-             allergy:val('pAllergy'),complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')},
+             allergy:val('pAllergy'),nka:document.getElementById('pNka').checked,complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')},
     rx:JSON.parse(JSON.stringify(rx)), advice:val('advice')
   };
   const h=DB.get('history',[]); const ix=h.findIndex(x=>x.serial===currentSerial);
@@ -1347,6 +1393,7 @@ function loadHist(id){
   document.getElementById('pTemp').value=r.patient.temp||'';
   setSel('pTempUnit',r.patient.tempUnit||'°F');
   document.getElementById('pAllergy').value=r.patient.allergy||'';
+  document.getElementById('pNka').checked=!!r.patient.nka && !r.patient.allergy;
   document.getElementById('pComplaints').value=r.patient.complaints||'';
   document.getElementById('pHistory').value=r.patient.history||'';
   document.getElementById('pDx').value=r.patient.dx||'';
@@ -1365,6 +1412,7 @@ function delHist(id){ if(!confirm('Delete this saved prescription?'))return; DB.
 function newRx(){
   if(rx.length && !confirm('Clear the current prescription?')) return;
   ['pName','pAge','pWeight','pTemp','pAllergy','pComplaints','pHistory','pDx','pReview','pFollow','advice'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('pNka').checked=false;
   setSel('pSex',''); setSel('pTempUnit','°F'); setSel('pSalut',''); setSel('pAgeUnit','years'); currentSerial=null; rx=[]; renderRx(); clearMedForm(); todayDate();
 }
 
@@ -1465,7 +1513,7 @@ function addCalcToRx(){
 function buildSheetHTML(serialText){
   const d=activeDoc();
   const p={salut:val('pSalut'),name:val('pName'),age:val('pAge'),ageUnit:val('pAgeUnit'),sex:val('pSex'),weight:val('pWeight'),temp:val('pTemp'),tempUnit:val('pTempUnit'),
-           allergy:val('pAllergy'),complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')};
+           allergy:val('pAllergy'),nka:document.getElementById('pNka').checked,complaints:val('pComplaints'),history:val('pHistory'),dx:val('pDx'),review:val('pReview'),follow:val('pFollow')};
   const fullName=[p.salut,p.name].filter(Boolean).join(' ');
   const ageText=p.age?(p.age+' '+(p.ageUnit||'years')):'';
   const rows=rx.map((m,i)=>{
@@ -1499,7 +1547,7 @@ function buildSheetHTML(serialText){
       </div>
     </div>
     <div class="p-pt">${ptLine}</div>
-    ${line('Allergies', p.allergy||'No known allergies')}
+    ${line('Allergies', p.allergy||(p.nka?'No known allergies':'Not recorded'))}
     ${line('Complaints',p.complaints)}
     ${line('Past history',p.history)}
     ${line('Diagnosis',p.dx)}
@@ -1531,9 +1579,12 @@ function togglePreview(){
 function printRx(){
   if(!val('pName')){ if(!confirm('No patient name entered. Print anyway?')) return; }
   ensureSerial();
-  const area=document.getElementById('print-area');
-  area.innerHTML=buildSheetHTML(fmtSerial(currentSerial));
   updatePreview();
+  printSheet(buildSheetHTML(fmtSerial(currentSerial)));
+}
+function printSheet(html){
+  const area=document.getElementById('print-area');
+  area.innerHTML=html;
   // wait for the signature image to finish loading, else it prints blank
   const imgs=[...area.querySelectorAll('img')];
   const ready=Promise.all(imgs.map(im=> (im.complete && im.naturalWidth)
@@ -1542,6 +1593,144 @@ function printRx(){
   ));
   Promise.race([ready, new Promise(res=>setTimeout(res,1500))]).then(()=>{ setTimeout(()=>window.print(), 60); });
 }
+
+/* ---------------- home instructions (English / Tamil) ----------------
+   Fixed phrases are translated here. Anything the doctor typed that is not in these lists is
+   printed exactly as typed and reported on screen; it is never guessed. */
+const HO={
+  title:['Medicine instructions for home','வீட்டில் மருந்து கொடுக்கும் முறை'],
+  name:['Name','பெயர்'], wt:['Weight','எடை'], date:['Date','தேதி'], kg:['kg','கிலோ'],
+  morning:['Morning','காலை'], noon:['Noon','மதியம்'], evening:['Evening','மாலை'], night:['Night','இரவு'],
+  amount:['Amount each time','ஒவ்வொரு முறையும் அளவு'], when:['When','எப்போது'], how:['How','எப்படி'],
+  food:['Food','உணவு'], days:['For how long','எத்தனை நாட்கள்'], note:['Note','குறிப்பு'],
+  unclear:['Amount or time is not clear here. Ask the clinic before using this medicine.','அளவு அல்லது நேரம் இங்கே தெளிவாக இல்லை. இந்த மருந்தைப் பயன்படுத்தும் முன் மருத்துவமனையில் கேட்கவும்.'],
+  ml:['Measure ml with the marked cup or syringe, not a kitchen spoon.','மி.லி. அளவை அளவுக் கோப்பை அல்லது சிரிஞ்சால் அளக்கவும். சமையலறைக் கரண்டியைப் பயன்படுத்த வேண்டாம்.'],
+  advice:['Advice','அறிவுரை'], review:['Come back after','மீண்டும் வரவும் – இதற்குப் பின்'], follow:['Next visit','அடுத்த வருகை'],
+  red:['Go to a hospital at once if there is','இவற்றில் ஏதேனும் இருந்தால் உடனே மருத்துவமனைக்குச் செல்லவும்'],
+  call:['Questions? Call','சந்தேகம் இருந்தால் அழைக்கவும்']
+};
+const HO_VAL={
+  'before food':['Before food','உணவுக்கு முன்'], 'after food':['After food','உணவுக்குப் பின்'],
+  'with food':['With food','உணவுடன்'], 'empty stomach':['Empty stomach','வெறும் வயிற்றில்'],
+  'oral':['By mouth','வாய் வழியாக'], 'nasal':['In the nose','மூக்கில்'], 'rectal':['Into the back passage','ஆசனவாய் வழியாக'],
+  'topical':['On the skin','தோலின் மேல்'], 'inhalation':['Breathe in (inhaler)','உள்ளிழுக்க வேண்டும் (இன்ஹேலர்)'],
+  'nebulised':['By nebuliser','நெபுலைசர் மூலம்'], 'nebulisation':['By nebuliser','நெபுலைசர் மூலம்'],
+  'both ears':['In both ears','இரண்டு காதுகளிலும்'], 'both eyes':['In both eyes','இரண்டு கண்களிலும்'],
+  'ophthalmic (eye)':['In the eye','கண்ணில்'], 'otic (ear)':['In the ear','காதில்'],
+  'sublingual':['Under the tongue','நாக்கின் அடியில்'],
+  'sos':['Only when needed','தேவைப்படும்போது மட்டும்'], 'stat':['One time only','ஒரே ஒரு முறை மட்டும்'],
+  'weekly':['Once a week','வாரத்திற்கு ஒரு முறை'],
+  'apply':['Apply','தடவவும்'], 'gargle':['Gargle','வாய் கொப்பளிக்கவும்'],
+  'if temp > 100.4 f':['Only if temperature is above 100.4 °F','காய்ச்சல் 100.4 °F-க்கு மேல் இருந்தால் மட்டும்']
+};
+const HO_UNIT={ ml:['ml','ml','மி.லி.'], drops:['drop','drops','சொட்டு'], tab:['tablet','tablets','மாத்திரை'], cap:['capsule','capsules','கேப்ஸ்யூல்'],
+  puff:['puff','puffs','பஃப்'], spray:['spray','sprays','ஸ்ப்ரே'], sachet:['sachet','sachets','சாஷே'], mg:['mg','mg','மி.கி.'] };
+const HO_SIGNS=[
+  ['Not able to drink or breastfeed','தண்ணீர் அல்லது தாய்ப்பால் குடிக்க முடியாமை'],
+  ['Vomiting everything','எதைச் சாப்பிட்டாலும் குடித்தாலும் வாந்தி'],
+  ['Fits (convulsions)','வலிப்பு'],
+  ['Very sleepy or hard to wake','அதிக தூக்கக் கலக்கம் அல்லது எழுப்புவது கடினம்'],
+  ['Fast or difficult breathing','வேகமான மூச்சு அல்லது மூச்சுத் திணறல்'],
+  ['Passing very little urine','சிறுநீர் மிகக் குறைவாகப் போதல்'],
+  ['Blood in the stool','மலத்தில் இரத்தம்'],
+  ['Rash or face swelling after a medicine (stop that medicine)','மருந்துக்குப் பின் தடிப்பு அல்லது முக வீக்கம் (அந்த மருந்தை நிறுத்தவும்)'],
+  ['Any fever in a baby under 3 months','3 மாதத்திற்குக் குறைவான குழந்தைக்கு எந்தக் காய்ச்சலும்']
+];
+let hoSigns=[];
+function hoL(pair){                                   // pair -> text in the chosen language
+  const l=document.getElementById('hoLang').value;
+  if(l==='en'||pair[0]===pair[1]) return pair[0];
+  return l==='ta' ? pair[1] : pair[1]+' / '+pair[0];
+}
+function hoDays(t){                                   // "5 days" -> pair, else null
+  const m=/^(\d+)\s*(day|week|month)s?$/i.exec(t); if(!m) return null;
+  const n=+m[1], u=m[2].toLowerCase(), ta={day:['நாள்','நாட்கள்'],week:['வாரம்','வாரங்கள்'],month:['மாதம்','மாதங்கள்']}[u];
+  return [n+' '+u+(n===1?'':'s'), n+' '+ta[n===1?0:1]];
+}
+function hoAmount(m){                                 // null = no usable amount
+  const d=(m.dose||'').trim(), u=(m.unit||'').trim();
+  if(HO_VAL[d.toLowerCase()] && !u) return HO_VAL[d.toLowerCase()];
+  const unit=HO_UNIT[u.toLowerCase()];
+  if(!/^(\d+(\.\d+)?|½|\d+½|\d+\/\d+)$/.test(d) || (/^\d/.test(d) && parseFloat(d)===0) || !unit) return null;
+  const many=parseFloat(d)>1 && d.indexOf('/')<0;
+  return [d+' '+unit[many?1:0], d+' '+unit[2]];
+}
+function hoSchedule(freq){                            // {slots}|{text}|null = not clear
+  const f=(freq||'').replace(/\s+/g,' ').trim();
+  if(isPattern(f)){
+    const v=f.replace(/\s/g,'').split('-');
+    // the app repeats one dose in each "1" slot, so a pattern like 2-0-1 has no single safe reading
+    if((v.length!==3&&v.length!==4) || v.some(x=>x!=='0'&&x!=='1') || !v.includes('1')) return null;
+    const names=v.length===3?['morning','noon','night']:['morning','noon','evening','night'];
+    return {slots:v.map((x,i)=>[names[i],x==='1'])};
+  }
+  const h=/^(\d+) ?hourly$/i.exec(f);
+  if(h) return {text:['Every '+h[1]+' hours',h[1]+' மணி நேரத்திற்கு ஒரு முறை']};
+  if(HO_VAL[f.toLowerCase()]) return {text:HO_VAL[f.toLowerCase()]};
+  return f?{raw:f}:null;
+}
+function buildHandout(){
+  const unclear=[], typed=[], ta=document.getElementById('hoLang').value!=='en';
+  const tr=t=>{ const p=HO_VAL[t.toLowerCase()]||hoDays(t); if(p) return hoL(p); if(ta) typed.push(t); return t; };
+  const row=(k,v)=>v?`<div><b>${esc(hoL(HO[k]))}:</b> ${esc(v)}</div>`:'';
+  let anyMl=false;
+  const meds=rx.map((m,i)=>{
+    const nm=medDisplayName(m)||'(unnamed)', amt=hoAmount(m), sch=hoSchedule(m.dosage);
+    const head=`<div class="ho-nm">${i+1}. ${esc(nm)}</div>${m.brand&&m.generic?`<div class="ho-gen">${esc(m.generic)}</div>`:''}`;
+    if(!amt||!sch){ unclear.push(nm); return `<div class="ho-med">${head}<div><b>${esc(hoL(HO.unclear))}</b></div></div>`; }
+    if(/^ml$/i.test(m.unit||'')) anyMl=true;
+    const slots=sch.slots?`<div class="ho-slots">${sch.slots.map(([k,on])=>`<div class="ho-slot${on?'':' ho-off'}">${esc(hoL(HO[k]))}<b>${on?esc(hoL(amt)):'—'}</b></div>`).join('')}</div>`:'';
+    return `<div class="ho-med">${head}${slots}
+      ${sch.slots?'':row('amount',hoL(amt))}
+      ${sch.text?row('when',hoL(sch.text)):''}${sch.raw?row('when',tr(sch.raw)):''}
+      ${m.route?row('how',tr(m.route)):''}${m.food?row('food',tr(m.food)):''}
+      ${m.dur?row('days',tr(m.dur)):''}${m.note?row('note',tr(m.note)):''}</div>`;
+  }).join('');
+  const d=activeDoc()||{}, adv=val('advice'), rev=val('pReview'), wt=val('pWeight');
+  if(adv&&ta) typed.push(adv);
+  const signs=HO_SIGNS.filter((x,i)=>hoSigns[i]);
+  const html=`<div class="ho">
+    <div class="ho-top"><h1>${esc(hoL(HO.title))}</h1>
+      ${row('name',[val('pSalut'),val('pName')].filter(Boolean).join(' '))}
+      ${wt?row('wt',wt+' '+hoL(HO.kg)):''}
+      ${row('date',fmtDate(val('pDate')))}</div>
+    ${meds}
+    ${anyMl?`<p>${esc(hoL(HO.ml))}</p>`:''}
+    ${row('advice',adv)}
+    ${rev?row('review',tr(rev)):''}${row('follow',fmtDate(val('pFollow')))}
+    ${signs.length?`<div class="ho-red"><h2>${esc(hoL(HO.red))}:</h2><ul>${signs.map(x=>`<li>${esc(hoL(x))}</li>`).join('')}</ul></div>`:''}
+    <p>${d.clinic?`<b>${esc(d.clinic)}</b><br>`:''}${esc(d.name||'')}${d.phone?`<br>${esc(hoL(HO.call))}: <b>${esc(d.phone)}</b>`:''}</p>
+  </div>`;
+  return {html,unclear,typed:[...new Set(typed)]};
+}
+function renderHandout(){
+  const h=buildHandout();
+  document.getElementById('hoPaper').innerHTML=h.html;
+  document.getElementById('hoWarn').innerHTML=
+    (h.unclear.length?`<div><b>Dose or frequency missing or unclear:</b> ${h.unclear.map(esc).join(', ')}. The family is told to ask the clinic. Edit the medicine to fix this.</div>`:'')+
+    (h.typed.length?`<div><b>Not translated, printed as typed:</b> ${h.typed.map(esc).join('; ')}</div>`:'');
+  return h;
+}
+function openHandout(){
+  if(!rx.length){ flash('Add medicines first'); return; }
+  document.getElementById('hoLang').value=DB.get('handoutLang','both');
+  const n=parseFloat(val('pAge')), days=isNaN(n)?null:n*{years:365,months:30.4,days:1}[val('pAgeUnit')||'years'];
+  // child warning signs: off for adults; the young-baby line only when the age says so
+  hoSigns=HO_SIGNS.map((x,i)=> i===HO_SIGNS.length-1 ? (days!==null&&days<91) : !(days!==null&&days>=18*365));
+  document.getElementById('hoSigns').innerHTML=HO_SIGNS.map((x,i)=>
+    `<label class="check"><input type="checkbox" ${hoSigns[i]?'checked':''} onchange="hoSigns[${i}]=this.checked;renderHandout()"> ${esc(x[0])}</label>`).join('');
+  renderHandout();
+  document.getElementById('hoOverlay').classList.add('show');
+  document.getElementById('hoLang').focus();
+}
+function closeHandout(){ document.getElementById('hoOverlay').classList.remove('show'); }
+function printHandout(){
+  const h=renderHandout();
+  if(!val('pName') && !confirm('No patient name entered. Print anyway?')) return;
+  if(h.unclear.length && !confirm('Dose or frequency is missing or unclear for: '+h.unclear.join(', ')+'. Print anyway?')) return;
+  printSheet(h.html);
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeHandout(); });
 
 /* ---------------- helpers ---------------- */
 function val(id){return document.getElementById(id).value.trim();}
@@ -1579,6 +1768,12 @@ refreshMedPickers(); refreshFavorites();
 function onFormInput(){ updateSig(); updatePreview(); }
 document.querySelector('.col-form').addEventListener('input', onFormInput);
 document.querySelector('.col-form').addEventListener('change', onFormInput);
+// a named allergy and "no known allergies" cannot both be true
+document.getElementById('pAllergy').addEventListener('input', e=>{ if(e.target.value.trim()) document.getElementById('pNka').checked=false; });
+document.getElementById('pNka').addEventListener('change', e=>{
+  if(e.target.checked && val('pAllergy')){ e.target.checked=false; flash('Clear the allergy text first'); }
+  updatePreview();
+});
 // recompute pediatric auto-dose when the weight changes
 document.getElementById('pWeight').addEventListener('input', tryAutoDose);
 updatePreview();
