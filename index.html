@@ -368,7 +368,8 @@
   <div class="card">
     <div class="btn-row">
       <button class="btn btn-green" onclick="printRx()">🖨 Print / Save as PDF</button>
-      <button class="btn btn-primary" onclick="openHandout()">👪 Home instructions (English / தமிழ்)</button>
+      <!-- hidden until the Tamil wording is reviewed: remove `hidden` to switch it on -->
+      <button class="btn btn-primary" id="hoBtn" hidden onclick="openHandout()">👪 Home instructions (English / தமிழ்)</button>
       <button class="btn btn-primary" onclick="saveRx()">💾 Save prescription</button>
       <button class="btn btn-ghost" onclick="newRx()">＋ New / Clear</button>
     </div>

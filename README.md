@@ -26,6 +26,7 @@ Saved brands never store a dose. Templates drop doses on load, except local trea
 and adult templates loaded for an adult. Each medicine keeps `wt`; `doseIssue()` flags it when the weight changes.
 
 ## Home instructions (English / Tamil)
+Switched off: the button (`#hoBtn`) is `hidden` until the Tamil wording is reviewed.
 `HO`, `HO_VAL`, `HO_UNIT` and `HO_SIGNS` in `index.html` hold the fixed phrases as `[English, Tamil]`.
 Typed text outside those lists prints as typed and is flagged on screen. A medicine with a missing or
 ambiguous dose or frequency prints "ask the clinic". Have a Tamil-reading clinician check any wording change.
