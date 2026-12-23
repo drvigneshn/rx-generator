@@ -347,7 +347,7 @@
       <button class="btn btn-primary btn-sm" onclick="addMed()">＋ Add to Prescription</button>
       <button class="btn btn-ghost btn-sm" onclick="clearMedForm()">Clear</button>
     </div>
-    <div class="hint">For children ≤ 30 kg, common oral liquids are calculated from the weight (and age, where it matters) using Dose Companion’s doses. Other liquids are left blank for you to enter. Fixed liquid doses fill in only when the age is 18 or over.</div>
+    <div class="hint">For children ≤ 30 kg, common oral liquids are calculated from the weight (and age, where it matters) using Dose Companion’s doses. Other liquids are left blank for you to enter. Fixed doses (tablets, capsules, sachets and liquids) fill in only when the age is 18 or over.</div>
   </div>
 
   <!-- RX LIST -->
@@ -958,21 +958,23 @@ let formWt='';          // weight on screen when the dose in the medicine form w
 
 /* ---------------- dose belongs to one weight ----------------
    Each medicine keeps `wt`, the weight its dose was set for. If the weight on screen differs, the dose
-   is flagged until the doctor edits or confirms it. `need` marks a missing dose: a child's liquid added without one, or a dose removed when a template loaded. */
+   is flagged until the doctor edits or confirms it. `need` marks a missing dose: a child's oral medicine added without one, or a dose removed when a template loaded. */
 const LOCAL_ROUTES=['Topical','Both ears','Both eyes','Ophthalmic (eye)','Otic (ear)','Inhalation','Vaginal'];
 function isLocal(m){ return LOCAL_ROUTES.includes(m.route); }
 function isAdult(){ return val('pAgeUnit')==='years' && parseFloat(val('pAge'))>=18; }
 function wtNow(){ const w=parseFloat(val('pWeight')); return w>0?String(w):''; }
-function doseIssue(m){                               // '' | 'need' | 'age' | 'weight'
+function doseIssue(m){                               // '' | 'need' | 'age' | 'adult' | 'weight'
   if(m.need) return 'need';
   if(!m.ageOk && tooYoung(m)) return 'age';
   if(!m.dose || isLocal(m) || (m.adult && isAdult())) return '';
+  if(m.adult) return 'adult';
   return (m.wt||'')!==wtNow() ? 'weight' : '';
 }
 function issueText(m){
   const k=doseIssue(m);
   if(k==='need') return 'Enter the dose for this patient.';
   if(k==='age') return 'Dose Companion: avoid under '+tooYoung(m)+'.';
+  if(k==='adult') return 'Check dose: it was set for an adult.';
   if(k==='weight') return 'Check dose: it was set '+(m.wt?'for '+m.wt+' kg':'with no weight entered')+'. Weight is now '+(wtNow()?wtNow()+' kg':'blank')+'.';
   return '';
 }
@@ -1230,6 +1232,8 @@ function fillFromMed(m){
     setSel('mRoute',routeFor(form)); document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.when);
   }
   applyDrugDefaults();
+  fixedDose=val('mDose');                           // usual adult dose from the list
+  if(!isAdult() && /^[\d½¼¾]/.test(fixedDose) && (isSolidForm()||isLiquidForm()) && isSwallowed()) document.getElementById('mDose').value='';
   tryAutoDose(true,true);
   updateSig(); updatePreview();
   document.getElementById('mBrand').focus();
@@ -1326,12 +1330,27 @@ function childDose(generic,w,age){
   return {ml,n,own:best.own,gives,needAge:age===null&&min?min:0};
 }
 const TIMES={1:'once a day',2:'twice a day',3:'3 times a day',4:'4 times a day'};
+let doseTyped=false;                                  // the doctor typed the dose now in the form
 let autoFilled=false;                                 // the dose in the form came from the calculator, not the doctor
 function isLiquidForm(){ const u=val('mUnit'); if(u) return /^ml$/i.test(u); return /\bml\b/i.test(val('mGeneric')) || /^(syrup|suspension|drops)$/i.test(val('mForm')); }
+let fixedDose='';                                     // the picked medicine's list dose: filled in for adults only
+function isSolidForm(){ return /^(tab|cap|sachet)$/i.test(val('mUnit')||val('mForm')); }
+function isSwallowed(){ return ['','Oral','Sublingual'].includes(val('mRoute')); }
 /* force: replace whatever dose is in the form. Otherwise a dose the doctor typed is left alone. */
 function tryAutoDose(force,setFreq){
   const hint=document.getElementById('autoDoseHint'), dose=document.getElementById('mDose'); hint.textContent='';
-  const generic=val('mGeneric'), route=val('mRoute'); if(!generic || isAdult() || (route&&route!=='Oral') || !isLiquidForm()) return;
+  if(isAdult()){                                       // age entered after picking: offer the list dose
+    if(autoFilled){ dose.value=''; autoFilled=false; updateSig(); updatePreview(); }   // never keep a child's calculated dose
+    if(fixedDose && !dose.value.trim()){ dose.value=fixedDose; formWt=wtNow(); autoFilled=false; updateSig(); updatePreview(); }
+    return;
+  }
+  if(isSolidForm() && isSwallowed()){
+    if(/^[\d½¼¾]/.test(fixedDose) && dose.value===fixedDose && !doseTyped) dose.value='';   // age changed from adult to child
+    if(!dose.value.trim() && (val('mGeneric')||val('mBrand'))) hint.textContent='Enter the dose for this patient. The usual adult dose fills in only when the age is 18 or over.';
+    updateSig(); updatePreview(); return;
+  }
+  const generic=val('mGeneric'), route=val('mRoute'); if(!generic || (route&&route!=='Oral') || !isLiquidForm()) return;
+  if(fixedDose && dose.value===fixedDose && !doseTyped) dose.value='';
   if(!force && !autoFilled && dose.value.trim()) return;
   if(force || autoFilled){ dose.value=''; autoFilled=false; }
   const w=parseFloat(val('pWeight')), done=t=>{ hint.textContent=t; updateSig(); updatePreview(); };
@@ -1391,7 +1410,7 @@ function addMed(){
   let brand=val('mBrand'), generic=val('mGeneric');
   const item={form:val('mForm'),brand:brand,generic:generic,dose:val('mDose'),unit:val('mUnit'),
               dosage:val('mDosage'),route:val('mRoute'),food:val('mFood'),note:val('mNote'),dur:val('mDur'),wt:formWt,adult:isAdult()};
-  if(!item.dose && !item.adult && (!item.route||item.route==='Oral') && isLiquidForm()) item.need=true;   // a child's syrup with no dose
+  if(!item.dose && !item.adult && isSwallowed() && (isLiquidForm()||isSolidForm())) item.need=true;   // a child's oral medicine with no dose
   if(!brand && !generic && !item.dose && !item.dosage && !item.dur && !item.note){
     document.getElementById('mBrand').focus(); return;
   }
@@ -1439,7 +1458,7 @@ function editMed(i){
   setSel('mUnit',m.unit); document.getElementById('mDosage').value=m.dosage||''; setSel('mRoute',m.route);
   document.getElementById('mDur').value=m.dur||''; setSel('mFood',m.food); document.getElementById('mNote').value=m.note||'';
   rx.splice(i,1); renderRx(); updateSig();
-  autoFilled=false;
+  autoFilled=false; fixedDose=''; doseTyped=true;
   if(issue) tryAutoDose(true);                           // offer a fresh dose for the weight on screen
   document.getElementById('mBrand').scrollIntoView({behavior:'smooth',block:'center'});
   flash('Edit fields, then press Add');
@@ -1447,7 +1466,7 @@ function editMed(i){
 function delMed(i){ rx.splice(i,1); renderRx(); }
 function clearMedForm(){
   ['mBrand','mGeneric','mDose','mDosage','mDur','mNote'].forEach(i=>document.getElementById(i).value='');
-  setSel('mForm',''); setSel('mUnit',''); setSel('mRoute',''); setSel('mFood',''); autoFilled=false; document.getElementById('autoDoseHint').textContent=''; updateSig();
+  setSel('mForm',''); setSel('mUnit',''); setSel('mRoute',''); setSel('mFood',''); autoFilled=false; doseTyped=false; fixedDose=''; document.getElementById('autoDoseHint').textContent=''; updateSig();
 }
 
 /* ---------------- save / history ---------------- */
@@ -1822,7 +1841,7 @@ document.getElementById('pNka').addEventListener('change', e=>{
 // recompute pediatric auto-dose when the weight changes
 document.getElementById('pWeight').addEventListener('input', ()=>{ tryAutoDose(); renderRx(); });
 ['pAge','pAgeUnit'].forEach(i=>document.getElementById(i).addEventListener('input', ()=>{ tryAutoDose(); renderRx(); }));
-document.getElementById('mDose').addEventListener('input', ()=>{ formWt=wtNow(); autoFilled=false; });
+document.getElementById('mDose').addEventListener('input', ()=>{ formWt=wtNow(); autoFilled=false; doseTyped=true; });
 updatePreview();
 </script>
 <script>

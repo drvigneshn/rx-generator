@@ -27,8 +27,8 @@ and adult templates loaded for an adult. Each medicine keeps `wt`; `doseIssue()`
 
 ## Child doses for liquids
 `CHILD_DOSE` copies Dose Companion (`drvigneshn/dose`); change doses there first. `parseLiquid()` reads each
-ingredient's own strength and gives no dose if any part is unknown. Liquids without a checked dose stay blank
-unless the patient is an adult. Check a brand's strength against the carton before adding it to `BRANDS`.
+ingredient's own strength and gives no dose if any part is unknown. Liquids without a checked dose, and all
+tablets, capsules and sachets, stay blank unless the age is 18 or over. Check a brand's strength against the carton before adding it to `BRANDS`.
 
 ## Home instructions (English / Tamil)
 Switched off: the button (`#hoBtn`) is `hidden` until the Tamil wording is reviewed.
